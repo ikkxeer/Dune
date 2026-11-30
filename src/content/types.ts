@@ -366,15 +366,11 @@ export interface GalleryItem {
   categories: GalleryCategory[];
 }
 
-export type SecretId =
-  | "thumper"
-  | "fremen-words"
-  | "house-sigils"
-  | "spice-vision"
-  | "storm"
-  | "second-moon"
-  | "water-discipline"
-  | "litany";
+export const SECRET_IDS = [
+  "thumper", "fremen-words", "house-sigils", "spice-vision", "storm", "second-moon", "water-discipline", "litany",
+] as const;
+
+export type SecretId = (typeof SECRET_IDS)[number];
 
 /** Knowledge cards unlocked by exploring (secret archive). */
 export interface ArchiveCard {

@@ -37,7 +37,7 @@ export function publishAnchor(
   visible = true,
 ) {
   projected.copy(world).project(camera);
-  const onScreen = projected.z < 1 && Math.abs(projected.x) < 1.2 && Math.abs(projected.y) < 1.2;
+  const onScreen = Math.abs(projected.z) <= 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1;
   const entry = map.get(id) ?? { x: 0, y: 0, visible: false };
   entry.x = (projected.x * 0.5 + 0.5) * size.width;
   entry.y = (-projected.y * 0.5 + 0.5) * size.height;

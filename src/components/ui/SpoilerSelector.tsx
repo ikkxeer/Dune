@@ -17,8 +17,7 @@ export function SpoilerSelector({ compact = false }: { compact?: boolean }) {
           <button
             key={i}
             type="button"
-            role="radio"
-            aria-checked={level === i}
+            aria-pressed={level === i}
             className="btn-ghost relative pb-1"
             onClick={() => set(i as SpoilerLevel)}
           >

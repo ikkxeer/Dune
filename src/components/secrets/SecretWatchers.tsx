@@ -4,37 +4,46 @@ import { useEffect } from "react";
 import { useUnlock } from "@/hooks/useSecrets";
 import { useExperience } from "@/stores/experience";
 
-/** Passive secrets: the litany typed on the keyboard and the discipline of staying still. */
+/** Passive discoveries only count while the visitor is in the experience. */
 export function SecretWatchers() {
   const unlock = useUnlock();
   const introDone = useExperience((s) => s.introDone);
+  const hasLitany = useExperience((s) => s.secrets.includes("litany"));
+  const hasWaterDiscipline = useExperience((s) => s.secrets.includes("water-discipline"));
 
   useEffect(() => {
-    if (!introDone) return;
+    if (!introDone || hasLitany) return;
     let buffer = "";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && /^(input|textarea|select)$/i.test(e.target.tagName)) return;
-      if (e.key.length !== 1) return;
-      buffer = (buffer + e.key.toLowerCase()).slice(-8);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable], dialog")) return;
+      if (event.key.length !== 1) return;
+      buffer = (buffer + event.key.toLowerCase()).slice(-5);
       if (buffer.endsWith("fear") || buffer.endsWith("miedo")) unlock("litany");
     };
     window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [introDone, hasLitany, unlock]);
 
-    // Water discipline: thirty seconds without touching anything.
-    let timer = window.setTimeout(() => unlock("water-discipline"), 30000);
+  useEffect(() => {
+    if (!introDone || hasWaterDiscipline) return;
+    let timer = 0;
     const reset = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => unlock("water-discipline"), 30000);
+      if (!document.hidden) timer = window.setTimeout(() => {
+        if (!document.hidden && !document.querySelector("dialog[open]")) unlock("water-discipline");
+      }, 30000);
     };
-    const events = ["pointermove", "pointerdown", "wheel", "keydown", "touchstart"] as const;
-    events.forEach((name) => window.addEventListener(name, reset, { passive: true }));
-
+    const activity = ["pointermove", "pointerdown", "scroll", "keydown", "focusin"] as const;
+    activity.forEach((event) => window.addEventListener(event, reset, { passive: true }));
+    document.addEventListener("visibilitychange", reset);
+    reset();
     return () => {
-      window.removeEventListener("keydown", onKey);
-      events.forEach((name) => window.removeEventListener(name, reset));
       window.clearTimeout(timer);
+      activity.forEach((event) => window.removeEventListener(event, reset));
+      document.removeEventListener("visibilitychange", reset);
     };
-  }, [introDone, unlock]);
+  }, [introDone, hasWaterDiscipline, unlock]);
 
   return null;
 }

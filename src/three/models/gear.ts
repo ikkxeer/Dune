@@ -35,7 +35,7 @@ function limb(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, sides 
   g.translate(0, len / 2, 0);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
   g.translate(a.x, a.y, a.z);
-  return g.toNonIndexed();
+  return g.index ? g.toNonIndexed() : g;
 }
 
 /* ───────────────────────────────── Mannequin ───────────────────────────────── */

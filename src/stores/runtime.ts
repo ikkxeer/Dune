@@ -28,8 +28,6 @@ export const runtime = {
   veilMode: 0,
   /** Extra veil driven by time (intro reveal, fold-space jumps), combined with `veil`. */
   veilPulse: 0,
-  /** True while every scene is temporarily visible so shaders can be precompiled. */
-  prewarming: false,
   /** Screen-space horizon height (0 bottom → 1 top) for the heat-haze effect. */
   horizon: 0.45,
   /** Heat-haze strength requested by the active scene. */

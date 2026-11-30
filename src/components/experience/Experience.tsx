@@ -1,7 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { gsap } from "@/animations/gsap";
+import { runtime } from "@/stores/runtime";
+import { GraphicsBoundary } from "./GraphicsBoundary";
+import { SECTIONS } from "@/config/sections";
 import type { Bundle } from "@/content/bundle";
 import { BundleProvider } from "./ContentContext";
 import { Boot } from "./Boot";
@@ -29,7 +33,8 @@ import { Gallery } from "@/components/sections/Gallery";
 import { Finale } from "@/components/sections/Finale";
 import { scrollToTarget } from "@/services/scroller";
 import { useExperience } from "@/stores/experience";
-import { useLoading } from "@/stores/loading";
+import { useActiveSceneReady } from "@/three/registry";
+import { useSettings } from "@/stores/settings";
 
 /* The WebGL layer is a separate chunk: it never blocks the first paint of the editorial content. */
 const SceneCanvas = dynamic(() => import("@/three/SceneCanvas"), { ssr: false });
@@ -37,34 +42,52 @@ const SceneCanvas = dynamic(() => import("@/three/SceneCanvas"), { ssr: false })
 export function Experience({ bundle }: { bundle: Bundle }) {
   const webgl = useExperience((s) => s.webgl);
   const introDone = useExperience((s) => s.introDone);
+  const reducedMotion = useExperience((s) => s.reducedMotion);
+  const reducedEffects = useSettings((s) => s.reducedEffects);
+  const graphics = webgl === true && !reducedMotion && !reducedEffects;
+  const menuOpen = useExperience((s) => s.menuOpen);
+  const sceneReady = useActiveSceneReady();
+  const [canvasReady, setCanvasReady] = useState(false);
 
   /* restore the reader's position after switching language */
   useEffect(() => {
     if (!introDone) return;
     try {
-      const resume = sessionStorage.getItem("dune:resume");
+      const resume = location.hash.slice(1) || sessionStorage.getItem("dune:resume");
       sessionStorage.removeItem("dune:resume");
-      if (resume && resume !== "home") window.setTimeout(() => scrollToTarget(`[data-section="${resume}"]`, { immediate: true }), 200);
+      const section = SECTIONS.find(({ id }) => id === resume);
+      if (section && section.id !== "home") {
+        const frame = requestAnimationFrame(() => scrollToTarget(document.getElementById(section.id) ?? 0, { immediate: true }));
+        return () => cancelAnimationFrame(frame);
+      }
     } catch {
       /* ignore */
     }
   }, [introDone]);
 
-  useEffect(() => {
-    if (webgl === false) useLoading.getState().setSkipGraphics(true);
-  }, [webgl]);
+  useEffect(() => () => {
+    useExperience.getState().setMenuOpen(false);
+    runtime.anchors.clear();
+    gsap.killTweensOf(runtime, "veilPulse");
+    runtime.veilPulse = 0;
+    runtime.revealStart = -1;
+  }, []);
 
   return (
     <BundleProvider bundle={bundle}>
       <Boot />
-      {webgl ? <SceneCanvas /> : null}
-      <FallbackBackdrop />
+      {graphics ? (
+        <GraphicsBoundary>
+          <SceneCanvas paused={menuOpen} onReady={setCanvasReady} />
+        </GraphicsBoundary>
+      ) : null}
+      <FallbackBackdrop visible={!graphics || !canvasReady || !sceneReady} />
       <div className="vignette" aria-hidden />
       <ScrollOrchestrator />
       <Header />
       <ProgressRail />
       <Menu />
-      <main id="main" className="relative z-10">
+      <main id="main" data-intro-ready={introDone || undefined} tabIndex={-1} className="relative z-10">
         <Hero />
         <Universe />
         <Arrakis />

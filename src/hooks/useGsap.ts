@@ -32,7 +32,8 @@ export function useGsap<T extends HTMLElement = HTMLElement>(
     setupGsap();
     const cleanups: Array<() => void> = [];
     const ctx = gsap.context(() => {
-      setup({ gsap, ScrollTrigger, reduced: reducedMotion || reducedEffects, onCleanup: (fn) => cleanups.push(fn) }, root);
+      const reduced = useExperience.getState().reducedMotion || useSettings.getState().reducedEffects;
+      setup({ gsap, ScrollTrigger, reduced, onCleanup: (fn) => cleanups.push(fn) }, root);
     }, root);
     return () => {
       cleanups.forEach((fn) => fn());

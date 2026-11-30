@@ -32,38 +32,28 @@ export function Director() {
 
   useEffect(() => {
     if (!everyScene || compiled.current) return;
-    compiled.current = true;
     let cancelled = false;
-    const registry = useSceneRegistry.getState();
-    registry.setPrewarming(true);
-    runtime.prewarming = true;
     useLoading.getState().report("shaders", 0.2);
-    // Let React mount the now-visible groups, then compile everything asynchronously.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(async () => {
-        try {
-          await gl.compileAsync(scene, camera);
-        } catch {
-          /* compilation errors surface in the console; rendering continues */
-        }
-        if (cancelled) return;
-        useLoading.getState().report("shaders", 0.85);
-        // Draw a few frames with everything visible so uniforms/textures upload now.
-        window.setTimeout(() => {
-          runtime.prewarming = false;
-          registry.setPrewarming(false);
-          useLoading.getState().report("shaders", 1);
-        }, 450);
-      });
+    // Three compiles mesh materials in hidden groups without drawing those groups.
+    const frame = requestAnimationFrame(async () => {
+      try {
+        if (gl.extensions.has("KHR_parallel_shader_compile")) await gl.compileAsync(scene, camera);
+      } catch {
+        // The renderer reports shader errors. Normal rendering can still proceed.
+      }
+      if (cancelled) return;
+      compiled.current = true;
+      useLoading.getState().report("shaders", 1);
     });
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
     };
   }, [everyScene, gl, scene, camera]);
 
   useFrame((state, dt) => {
     const exp = useExperience.getState();
-    if (exp.introDone && runtime.revealStart < 0) runtime.revealStart = state.clock.elapsedTime;
+    if (exp.introDone && runtime.revealStart < 0) runtime.revealStart = exp.introSkipped ? 0 : state.clock.elapsedTime;
 
     // Frame the subject beside (or above) the UI panels.
     const wide = size.width >= 1024;

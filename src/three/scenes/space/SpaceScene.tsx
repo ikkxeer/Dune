@@ -8,7 +8,7 @@ import { LOOKS, PLANET_SPACING, planetX } from "./looks";
 import { backdropFragment, backdropVertex, planetFragment, planetVertex, shellFragment, shellVertex, starFragment, starVertex } from "./shaders";
 import { useExperience } from "@/stores/experience";
 import { runtime } from "@/stores/runtime";
-import { isSceneActive, useSceneRegistry, useSceneVisible } from "@/three/registry";
+import { useSceneRegistry, useSceneVisible } from "@/three/registry";
 import type { QualityProfile } from "@/services/quality";
 import { damp, easeInOut, publishAnchor, range } from "@/three/utils";
 import { mulberry32 } from "@/lib/noise";
@@ -19,7 +19,10 @@ const DEG = Math.PI / 180;
 export function SpaceScene({ profile }: { profile: QualityProfile }) {
   const visible = useSceneVisible("space");
   const setReady = useSceneRegistry((s) => s.setReady);
-  useEffect(() => setReady("space"), [setReady]);
+  useEffect(() => {
+    setReady("space");
+    return () => setReady("space", false);
+  }, [setReady]);
   return (
     <group visible={visible}>
       <SpaceWorld profile={profile} />
@@ -41,6 +44,7 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
   const wantPos = useMemo(() => new THREE.Vector3(), []);
   const wantLook = useMemo(() => new THREE.Vector3(), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
+  const toCamera = useMemo(() => new THREE.Vector3(), []);
   const tmp2 = useMemo(() => new THREE.Vector3(), []);
   const qa = useMemo(() => new THREE.Quaternion(), []);
   const qb = useMemo(() => new THREE.Quaternion(), []);
@@ -52,8 +56,8 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
   const sunNow = useMemo(() => new THREE.Vector3(), []);
   const initialised = useRef(false);
 
-  const sphereSegs = profile.detail === 2 ? [112, 72] : profile.detail === 1 ? [80, 52] : [48, 32];
-  const sphere = useMemo(() => new THREE.SphereGeometry(1, sphereSegs[0], sphereSegs[1]), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const sphere = useMemo(() => new THREE.SphereGeometry(1, 48 + profile.detail * 32, 32 + profile.detail * 20), [profile.detail]);
+  useEffect(() => () => sphere.dispose(), [sphere]);
 
   const planetMaterials = useMemo(
     () =>
@@ -141,6 +145,11 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
     return { geometry, material };
   }, [profile.detail]);
 
+  useEffect(() => () => {
+    stars.geometry.dispose();
+    stars.material.dispose();
+  }, [stars]);
+
   /* imperial map overlay: halo rings + arcs between the five worlds */
   const map = useMemo(() => {
     const ring = new THREE.BufferGeometry().setFromPoints(
@@ -174,12 +183,9 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
 
   useEffect(
     () => () => {
-      sphere.dispose();
       planetMaterials.forEach((m) => m.dispose());
       shellMaterials.forEach((m) => m.dispose());
       backdrop.dispose();
-      stars.geometry.dispose();
-      stars.material.dispose();
       map.ring.dispose();
       map.arcs.dispose();
       map.material.dispose();
@@ -189,15 +195,14 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
       stationRing.material.dispose();
       moonMaterial.dispose();
     },
-    [sphere, planetMaterials, shellMaterials, backdrop, stars, map, stationRing, moonMaterial],
+    [planetMaterials, shellMaterials, backdrop, map, stationRing, moonMaterial],
   );
 
   useFrame((state, dt) => {
     const exp = useExperience.getState();
     const scene = exp.activeScene;
-    const prewarm = runtime.prewarming;
     const inSpace = scene === "universe" || scene === "arrakis";
-    if (!inSpace && !prewarm && !isSceneActive("space")) return;
+    if (!inSpace) return;
     const t = state.clock.elapsedTime;
     const universe = scene === "universe";
     const planetIndex = Math.max(0, PLANET_ORDER.indexOf(exp.planet));
@@ -289,24 +294,22 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
       camera.fov = size.width < size.height ? 58 : 36;
     }
     const k = universe ? 1 - Math.exp(-6 * dt) : 1 - Math.exp(-2.4 * dt);
-    if (!universe || !initialised.current) {
-      camPos.lerp(wantPos, k);
-      camLook.lerp(wantLook, k);
-    } else {
-      camPos.lerp(wantPos, k);
-      camLook.lerp(wantLook, k);
-    }
+    camPos.lerp(wantPos, k);
+    camLook.lerp(wantLook, k);
+    camera.near = 0.5;
+    camera.far = 12000;
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
 
     /* DOM anchors */
     PLANET_ORDER.forEach((id, i) => {
       const r = LOOKS[id].radius;
-      publishAnchor(runtime.anchors, `planet-${id}`, tmp.set(planetX(i), r * 1.45, 0), camera, size, universe);
+      publishAnchor(runtime.anchors, `planet-${id}`, tmp.set(planetX(i), r * 1.45, 0), camera, size, universe && runtime.progress.universe < 0.08);
     });
     const arrakisGroup = planetGroups.current[0];
-    const showMarkers = !universe && exp.planet === "arrakis" && !!arrakisGroup;
+    const showMarkers = !universe && exp.planet === "arrakis";
     for (const marker of ARRAKIS_MARKERS) {
       if (!arrakisGroup) break;
       const lat = marker.lat * DEG;
@@ -314,8 +317,8 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
       tmp.set(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)).multiplyScalar(1.004);
       arrakisGroup.localToWorld(tmp);
       tmp2.copy(tmp).sub(arrakisGroup.position).normalize();
-      const toCam = camera.position.clone().sub(tmp).normalize();
-      const facing = tmp2.dot(toCam) > 0.1;
+      toCamera.copy(camera.position).sub(tmp).normalize();
+      const facing = tmp2.dot(toCamera) > 0.1;
       publishAnchor(runtime.anchors, `loc-${marker.id}`, tmp, camera, size, showMarkers && facing);
     }
   });

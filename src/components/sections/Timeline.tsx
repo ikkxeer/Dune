@@ -8,7 +8,7 @@ import { ChapterMark } from "@/components/ui/ChapterMark";
 import { EventGlyph } from "@/components/ui/EventGlyph";
 import { SpoilerSelector } from "@/components/ui/SpoilerSelector";
 import { useGsap } from "@/hooks/useGsap";
-import { useIsDesktop } from "@/hooks/useMedia";
+import { useCinematicDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useSettings, type CanonFilter } from "@/stores/settings";
 import type { Bundle } from "@/content/bundle";
@@ -18,7 +18,7 @@ type Event = Bundle["timeline"][number];
 export function Timeline() {
   const { timeline, characters, films } = useBundle();
   const { dict } = useI18n();
-  const desktop = useIsDesktop();
+  const desktop = useCinematicDesktop();
   const filter = useSettings((s) => s.canonFilter);
   const setFilter = useSettings((s) => s.setCanonFilter);
   const level = useSettings((s) => s.spoilerLevel);
@@ -27,8 +27,8 @@ export function Timeline() {
 
   const root = useGsap<HTMLElement>(
     ({ gsap, reduced }, el) => {
-      revealLines(el.querySelector("[data-ti-title]")!, { start: "top 90%" });
       if (reduced) return;
+      revealLines(el.querySelector("[data-ti-title]")!, { start: "top 90%" });
       const track = el.querySelector<HTMLElement>("[data-track]")!;
       if (desktop) {
         const dist = () => Math.max(0, track.scrollWidth - innerWidth);
@@ -79,7 +79,7 @@ export function Timeline() {
           ) : (
             <>
               <h4 className="t-heading mt-2 !text-[0.9rem]">{e.title}</h4>
-              <p className="mt-2 max-h-[8.5rem] overflow-y-auto pr-2 text-[0.82rem] leading-relaxed text-bone/70" data-lenis-prevent>
+              <p className="mt-2 lg:max-h-[8.5rem] lg:overflow-y-auto lg:pr-2 text-[0.82rem] leading-relaxed text-bone/70" data-lenis-prevent>
                 {e.body}
               </p>
               {e.characters.length ? (
@@ -112,10 +112,10 @@ export function Timeline() {
             <p className="t-body mt-3 max-w-[40ch] !text-[0.9rem] max-lg:hidden">{dict.timeline.intro}</p>
           </div>
           <div className="flex flex-col items-end gap-4 max-lg:items-start max-lg:mt-6">
-            <div role="radiogroup" aria-label={dict.timeline.canonLabel} className="flex items-center gap-5">
+            <div role="group" aria-label={dict.timeline.canonLabel} className="flex items-center gap-5">
               <span className="t-micro text-sand/70">{dict.timeline.canonLabel}</span>
               {filters.map(([key, label]) => (
-                <button key={key} type="button" role="radio" aria-checked={filter === key} className="btn-ghost" onClick={() => setFilter(key)}>
+                <button key={key} type="button" aria-pressed={filter === key} className="btn-ghost" onClick={() => setFilter(key)}>
                   <span className={`h-[6px] w-[6px] rotate-45 border ${filter === key ? "border-spice bg-spice" : "border-current"}`} aria-hidden />
                   {label}
                 </button>

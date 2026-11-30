@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { getAudio, type Ambience } from "@/services/audio/engine";
 import { useExperience } from "@/stores/experience";
 import { useSettings } from "@/stores/settings";
+import { setSoundEnabled } from "@/services/audio/control";
 import { runtime } from "@/stores/runtime";
 import type { PlanetId } from "@/content/types";
 
@@ -22,7 +23,10 @@ export function AudioDirector() {
   const planet = useExperience((s) => s.planet);
   const thumperAt = useExperience((s) => s.thumperAt);
   const sound = useSettings((s) => s.sound);
+  const lastThump = useRef(thumperAt);
   const volume = useSettings((s) => s.volume);
+
+  useEffect(() => () => { void setSoundEnabled(false); }, []);
 
   useEffect(() => {
     const audio = getAudio();
@@ -78,7 +82,9 @@ export function AudioDirector() {
   }, [sound, scene]);
 
   useEffect(() => {
-    if (thumperAt > 0 && sound) getAudio().thump();
+    if (lastThump.current === thumperAt) return;
+    lastThump.current = thumperAt;
+    if (sound) getAudio().thump();
   }, [thumperAt, sound]);
 
   return null;

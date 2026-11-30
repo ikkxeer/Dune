@@ -21,6 +21,10 @@ export function Arrakis() {
   const { dict } = useI18n();
   const planetId = useExperience((s) => s.planet);
   const locationId = useExperience((s) => s.location);
+  const webgl = useExperience((s) => s.webgl);
+  const reduced = useExperience((s) => s.reducedMotion);
+  const fewerEffects = useSettings((s) => s.reducedEffects);
+  const graphics = webgl && !reduced && !fewerEffects;
   const section = useExperience((s) => s.activeSection);
   const traveling = useRef(false);
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -32,7 +36,6 @@ export function Arrakis() {
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
     if (reduced) return;
     revealLines(el.querySelector("[data-ar-title]")!, { start: "top 90%" });
-    g.from(el.querySelectorAll("[data-ar-in]"), { opacity: 0, y: 24, duration: 1.4, stagger: 0.1, scrollTrigger: { trigger: el, start: "top 60%" } });
     el.querySelectorAll("[data-dossier]").forEach((row) => {
       row.querySelectorAll("[data-lines]").forEach((n) => revealLines(n, { start: "top 90%" }));
       g.from(row.querySelector("[data-dnum]"), { opacity: 0, x: -30, duration: 1.4, scrollTrigger: { trigger: row, start: "top 85%" } });
@@ -45,7 +48,8 @@ export function Arrakis() {
     const exp = useExperience.getState();
     if (id === exp.planet || traveling.current) return;
     traveling.current = true;
-    if (!exp.webgl || exp.reducedMotion) {
+    if (!graphics) {
+      resetGlobe();
       exp.setPlanet(id);
       traveling.current = false;
       return;
@@ -83,7 +87,7 @@ export function Arrakis() {
   return (
     <section id="arrakis" data-section="arrakis" ref={root} aria-labelledby="arrakis-title" className="themed relative" style={themeStyle}>
       {/* stage */}
-      <div className="relative h-svh min-h-[44rem] overflow-hidden">
+      <div className="relative min-h-svh overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgb(8_8_7/0.82),rgb(8_8_7/0.35)_45%,transparent_70%)] max-lg:bg-[linear-gradient(to_bottom,rgb(8_8_7/0.55),transparent_35%,rgb(8_8_7/0.8)_80%)]" aria-hidden />
 
         {/* drag surface */}
@@ -93,20 +97,21 @@ export function Arrakis() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          data-cursor={planetId === "arrakis" ? "drag" : undefined}
+          onLostPointerCapture={onPointerUp}
+          data-cursor={graphics && planetId === "arrakis" ? "drag" : undefined}
           aria-hidden
         />
 
-        <div className="pointer-events-none relative z-10 grid h-full grid-rows-[auto_1fr_auto] px-[var(--gutter)] pb-8 pt-[calc(var(--header-h)+1rem)]">
+        <div className="pointer-events-none relative z-10 grid min-h-svh grid-rows-[auto_1fr_auto] px-[var(--gutter)] pb-8 pt-[calc(var(--header-h)+1rem)]">
           <div>
             <ChapterMark numeral="02" kicker={dict.arrakis.kicker} coords="CANOPUS III" className="text-[color:var(--ink)]/80" />
-            <h2 id="arrakis-title" data-ar-title className="t-display mt-6">
+            <h2 id="arrakis-title" data-ar-title className="t-display mt-6 [overflow-wrap:anywhere]">
               {planet.name}
             </h2>
           </div>
 
           {/* info panel */}
-          <div className="pointer-events-auto my-6 max-w-[min(34rem,100%)] self-center">
+          <div className="pointer-events-auto my-6 w-full max-w-[34rem] self-center border-l border-[color:var(--line-strong)] bg-void/75 px-4 py-5 shadow-[0_20px_70px_rgb(0_0_0/0.28)] sm:px-6">
             <div key={`${planetId}-${locationId ?? "planet"}`} className="animate-[fadein_0.9s_var(--ease-cine)_both]">
               {location ? (
                 <article>
@@ -119,7 +124,7 @@ export function Arrakis() {
                       LAT {Math.abs(marker.lat)}° {marker.lat >= 0 ? "N" : "S"} · LON {Math.abs(marker.lon)}° {marker.lon >= 0 ? "E" : "W"} · {dict.canon.interpretation}
                     </p>
                   ) : null}
-                  <p className="t-body mt-5 max-h-[26vh] overflow-y-auto pr-3 !text-[0.95rem] !leading-[1.6]" data-lenis-prevent>
+                  <p className="t-body mt-5 lg:max-h-[26vh] lg:overflow-y-auto lg:pr-3 !text-[0.95rem] !leading-[1.6]" data-lenis-prevent>
                     {location.summary}
                   </p>
                   <dl className="mt-5 grid gap-px border-y border-[color:var(--line)]">
@@ -143,7 +148,7 @@ export function Arrakis() {
                       {dict.arrakis.designation}: {planet.designation}
                     </p>
                   ) : null}
-                  <p className="t-body mt-5 max-h-[24vh] overflow-y-auto pr-3 !text-[color:var(--ink)]/80 !text-[0.95rem] !leading-[1.6]" data-lenis-prevent>
+                  <p className="t-body mt-5 lg:max-h-[24vh] lg:overflow-y-auto lg:pr-3 !text-[color:var(--ink)]/80 !text-[0.95rem] !leading-[1.6]" data-lenis-prevent>
                     {planet.description}
                   </p>
                   <dl className="mt-5 grid border-y border-[color:var(--line)]">
@@ -181,18 +186,17 @@ export function Arrakis() {
           <div className="pointer-events-auto">
             <p className="t-micro mb-3 hidden text-[color:var(--muted)] sm:block">
               {dict.arrakis.systemKicker} · {dict.arrakis.systemTitle}
-              {planetId === "arrakis" && !location ? <span className="ml-4 text-[color:var(--ink)]/50">⟲ {dict.arrakis.drag}</span> : null}
+              {graphics && planetId === "arrakis" && !location ? <span className="ml-4 text-[color:var(--ink)]/50">⟲ {dict.arrakis.drag}</span> : null}
             </p>
-            <ul className="grid grid-cols-5 border-t border-[color:var(--line-strong)]" role="tablist" aria-label={dict.arrakis.systemTitle}>
+            <ul className="grid grid-cols-2 border-t sm:grid-cols-5 border-[color:var(--line-strong)]" role="group" aria-label={dict.arrakis.systemTitle}>
               {PLANET_ORDER.map((id, i) => {
                 const p = planets.find((x) => x.id === id)!;
                 const active = id === planetId;
                 return (
-                  <li key={id} role="presentation">
+                  <li key={id}>
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={active}
+                      aria-pressed={active}
                       title={`${dict.arrakis.travelTo} ${p.name}`}
                       onClick={() => travel(id)}
                       className={`group relative flex w-full flex-col items-start gap-1 border-r border-[color:var(--line)] px-2 py-3 text-left transition-colors last:border-r-0 sm:px-4 ${active ? "text-[color:var(--ink)]" : "text-[color:var(--ink)]/50 hover:text-[color:var(--ink)]"}`}
@@ -222,7 +226,7 @@ export function Arrakis() {
           const l = arrakisLocations.find((x) => x.id === m.id)!;
           const selected = locationId === m.id;
           return (
-            <AnchorButton key={m.id} anchor={`loc-${m.id}`} enabled={section === "arrakis" && planetId === "arrakis"} onActivate={() => selectLocation(selected ? null : m.id)} label={l.name} selected={selected} className="-ml-3 -mt-3">
+            <AnchorButton key={m.id} anchor={`loc-${m.id}`} enabled={!!graphics && section === "arrakis" && planetId === "arrakis"} onActivate={() => selectLocation(selected ? null : m.id)} label={l.name} selected={selected} className="-ml-3 -mt-3">
               <span className="relative grid h-6 w-6 place-items-center">
                 <span className={`absolute inset-0 rotate-45 border ${selected ? "border-[color:var(--accent)] bg-[color:var(--accent)]/30" : "border-bone/70"}`} />
                 <span className="absolute inset-0 rotate-45 animate-ping border border-[color:var(--accent)] opacity-40" />

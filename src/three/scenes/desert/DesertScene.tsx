@@ -51,6 +51,7 @@ export function DesertScene({ profile }: DesertProps) {
     });
     return () => {
       cancelled = true;
+      setReady("desert", false);
       built?.geometry.dispose();
       built?.heightMap.dispose();
     };
@@ -207,7 +208,7 @@ function DesertWorld({ field, atmo, profile }: { field: TerrainField; atmo: Atmo
   /* ───────────── frame ───────────── */
   useFrame((state, dt) => {
     const scene = useExperience.getState().activeScene;
-    if (!isSceneActive("desert") && !runtime.prewarming) return;
+    if (!isSceneActive("desert")) return;
     const t = state.clock.elapsedTime;
     atmo.uTime.value = t;
     sand.material.uniforms.uPixelRatio!.value = state.gl.getPixelRatio();
@@ -215,7 +216,7 @@ function DesertWorld({ field, atmo, profile }: { field: TerrainField; atmo: Atmo
     pointer.current.x = damp(pointer.current.x, runtime.pointer.x, 2.4, dt);
     pointer.current.y = damp(pointer.current.y, runtime.pointer.y, 2.4, dt);
 
-    if (scene === "hero" || scene === "finale" || runtime.prewarming) {
+    if (scene === "hero" || scene === "finale") {
       if (scene === "finale") finaleRig(t);
       else heroRig(t);
       sand.material.uniforms.uLift!.value = 0;
@@ -223,6 +224,9 @@ function DesertWorld({ field, atmo, profile }: { field: TerrainField; atmo: Atmo
       sand.material.uniforms.uOpacity!.value = scene === "finale" ? 0.25 : 0.55;
     }
 
+    camera.near = 0.5;
+    camera.far = 12000;
+    camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     skyRef.current?.position.copy(camera.position);
     (sand.material.uniforms.uCenter!.value as THREE.Vector3).copy(camera.position);

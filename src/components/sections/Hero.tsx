@@ -1,13 +1,12 @@
 "use client";
 
-import { useRef } from "react";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { AnchorButton } from "@/components/ui/AnchorButton";
 import { useGsap } from "@/hooks/useGsap";
 import { useUnlock } from "@/hooks/useSecrets";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useExperience } from "@/stores/experience";
-import { scrollToTarget } from "@/services/scroller";
+import { goToChapter } from "@/services/scroller";
 import { getAudio } from "@/services/audio/engine";
 import { useSettings } from "@/stores/settings";
 
@@ -15,28 +14,23 @@ import { useSettings } from "@/stores/settings";
 export function Hero() {
   const { dict, lang } = useI18n();
   const introDone = useExperience((s) => s.introDone);
+  const introSkipped = useExperience((s) => s.introSkipped);
   const unlock = useUnlock();
-  const stage = useRef<HTMLDivElement>(null);
 
   const root = useGsap<HTMLElement>(
     ({ gsap, reduced }, el) => {
       const glyphs = el.querySelectorAll<SVGPathElement>("[data-glyph]");
       const lines = el.querySelectorAll<HTMLElement>("[data-hero-line]");
-      if (!introDone) {
-        gsap.set(glyphs, { yPercent: 105 });
-        gsap.set(lines, { opacity: 0, y: 16 });
-        gsap.set("[data-hero-rule]", { scaleX: 0 });
-        return;
-      }
-      if (reduced) {
+      if (!introDone) return;
+      if (reduced || introSkipped) {
         gsap.set(glyphs, { yPercent: 0 });
         gsap.set(lines, { opacity: 1, y: 0 });
         gsap.set("[data-hero-rule]", { scaleX: 1 });
       } else {
-        const tl = gsap.timeline({ delay: 0.9 });
-        tl.to(glyphs, { yPercent: 0, duration: 2.1, stagger: 0.14, ease: "cine" })
-          .to("[data-hero-rule]", { scaleX: 1, duration: 2, ease: "veil" }, 0.3)
-          .to(lines, { opacity: 1, y: 0, duration: 1.6, stagger: 0.18, ease: "cine" }, 0.9);
+        const tl = gsap.timeline({ delay: 0.15 });
+        tl.from(glyphs, { yPercent: 105, duration: 1.1, stagger: 0.08, ease: "cine" })
+          .from("[data-hero-rule]", { scaleX: 0, duration: 1, ease: "veil" }, 0.3)
+          .from(lines, { opacity: 0, y: 16, duration: 0.8, stagger: 0.08, ease: "cine" }, 0.25);
       }
       if (reduced) return;
       /* scroll dive: the title swells, spreads and fades; the camera (driven by the same progress) descends */
@@ -47,7 +41,7 @@ export function Hero() {
       gsap.to("[data-hero-top]", { opacity: 0, ease: "none", scrollTrigger: { ...scrub, end: "30% bottom" } });
       gsap.to("[data-hero-cue]", { opacity: 0, ease: "none", scrollTrigger: { ...scrub, end: "12% bottom" } });
     },
-    [introDone],
+    [introDone, introSkipped],
   );
 
   const toStorm = () => {
@@ -57,8 +51,8 @@ export function Hero() {
   };
 
   return (
-    <section id="home" data-section="home" ref={root} aria-label="DUNE" className="relative h-[260svh]">
-      <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
+    <section id="home" data-section="home" data-reading-track="home" ref={root} aria-label="DUNE" className="relative h-[260svh]">
+      <div className="sticky top-0 h-svh overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(8_8_7/0.6),transparent_26%,transparent_48%,rgb(8_8_7/0.82))]" aria-hidden />
         <div data-hero-top className="pointer-events-none absolute inset-x-[var(--gutter)] top-[calc(var(--header-h)+0.5rem)] flex items-start justify-between">
           <p data-hero-line className="t-micro text-bone/60">
@@ -78,7 +72,7 @@ export function Hero() {
           <div data-hero-mark className="overflow-hidden">
             <h1 className="sr-only">DUNE — {dict.hero.subtitle}</h1>
             <div className="overflow-hidden pb-[0.6vw]">
-              <Wordmark className="w-[min(66vw,900px)] min-w-[17rem] text-bone" />
+              <Wordmark className="w-[min(100%,900px)] sm:w-[min(66vw,900px)] text-bone" />
             </div>
           </div>
           <div className="mt-5 flex items-center gap-5 sm:mt-8">
@@ -93,11 +87,15 @@ export function Hero() {
           {dict.hero.intro}
         </p>
 
-        <button
-          type="button"
+        <a
+          href="#universe"
           data-hero-cue
           data-hero-line
-          onClick={() => scrollToTarget('[data-section="universe"]', { duration: 3 })}
+          onClick={(event) => {
+            if (!introDone) return;
+            event.preventDefault();
+            goToChapter("universe");
+          }}
           className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3 text-bone/70 hover:text-bone sm:bottom-8"
           data-cursor="hover"
         >
@@ -105,7 +103,7 @@ export function Hero() {
           <span className="relative block h-12 w-px overflow-hidden bg-bone/20" aria-hidden>
             <span className="absolute inset-x-0 top-0 h-1/2 animate-[cue_2.2s_var(--ease-drift)_infinite] bg-spice" />
           </span>
-        </button>
+        </a>
 
         <AnchorButton anchor="sun" onActivate={toStorm} label={lang === "es" ? "Sol de Arrakis" : "Sun of Arrakis"} enabled={introDone} className="-ml-6 -mt-6 h-12 w-12 rounded-full" />
       </div>

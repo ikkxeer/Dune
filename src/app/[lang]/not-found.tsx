@@ -7,7 +7,7 @@ export default function NotFound() {
   const { lang, dict } = useI18n();
   const t = dict.notFound;
   return (
-    <main id="main" className="relative grid min-h-svh place-items-center overflow-hidden bg-void px-6 text-center">
+    <main id="main" tabIndex={-1} className="relative grid min-h-svh place-items-center overflow-hidden bg-void px-6 text-center">
       <div className="pointer-events-none absolute inset-0 tech-grid opacity-40" aria-hidden />
       <div className="relative max-w-2xl">
         <p className="t-kicker text-spice">{t.code}</p>

@@ -7,6 +7,7 @@ import { CanonBadge } from "@/components/ui/CanonBadge";
 import { ChapterMark } from "@/components/ui/ChapterMark";
 import { RichText } from "@/components/ui/RichText";
 import { SpoilerGate } from "@/components/ui/SpoilerGate";
+import { useMedia } from "@/hooks/useMedia";
 import { useGsap } from "@/hooks/useGsap";
 import { useUnlock } from "@/hooks/useSecrets";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -16,16 +17,15 @@ import { useExperience } from "@/stores/experience";
 export function Spice() {
   const { spice } = useBundle();
   const { dict } = useI18n();
+  const compact = useMedia("(max-width: 639px), (max-height: 679px)");
   const unlock = useUnlock();
   const vision = useExperience((s) => s.spiceVision);
   const section = useExperience((s) => s.activeSection);
+  const discovered = useExperience((s) => s.secrets.includes("spice-vision"));
   const steps = spice.chapters.length + 2;
 
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
-    if (reduced) {
-      g.set(el.querySelectorAll("[data-step]"), { position: "relative", opacity: 1, y: 0 });
-      return;
-    }
+    if (reduced || compact) return;
     const track = el.querySelector<HTMLElement>("[data-scene-track]")!;
     const items = el.querySelectorAll<HTMLElement>("[data-step]");
     g.set(items, { opacity: 0 });
@@ -45,34 +45,38 @@ export function Spice() {
       tl.from(rest, { opacity: 0, y: 30, stagger: 0.05, duration: 0.25, ease: "power2.out" }, 0.12);
       if (i < items.length - 1) tl.to(item, { opacity: 0, y: -40, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 0.82);
     });
-  });
+  }, [compact]);
 
-  /* gaze long enough and the eyes change */
+  /* Gaze long enough and the eyes change. */
   useEffect(() => {
     if (section !== "spice") {
       if (useExperience.getState().spiceVision && !useExperience.getState().secrets.includes("spice-vision")) useExperience.getState().setSpiceVision(false);
       return;
     }
+    if (discovered) return;
     const id = window.setTimeout(() => {
-      if (unlock("spice-vision")) useExperience.getState().setSpiceVision(true);
+      if (!document.hidden && unlock("spice-vision")) useExperience.getState().setSpiceVision(true);
     }, 22000);
     return () => window.clearTimeout(id);
-  }, [section, unlock]);
+  }, [section, discovered, unlock]);
 
   return (
     <section id="spice" data-section="spice" ref={root} aria-labelledby="spice-title" className="relative">
-      <div data-scene-track className="relative h-[760svh]">
-        <div className="sticky top-0 h-svh overflow-hidden">
+      <div data-scene-track data-flow={compact || undefined} data-reading-track="spice" className="relative h-[760svh]">
+        <div data-reading-stage className="sticky top-0 h-svh overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_70%_at_20%_60%,rgb(8_8_7/0.55),transparent),linear-gradient(to_bottom,rgb(8_8_7/0.45),transparent_25%,transparent_70%,rgb(8_8_7/0.6))]" aria-hidden />
 
-          <div className="absolute inset-x-[var(--gutter)] top-[calc(var(--header-h)+0.5rem)] flex items-start justify-between gap-8">
+          <div data-reading-heading className="absolute inset-x-[var(--gutter)] top-[calc(var(--header-h)+0.5rem)] flex flex-wrap items-start justify-between gap-3 sm:gap-8">
             <div>
               <ChapterMark numeral="07" kicker={dict.spice.kicker} coords="MELANGE" className="text-bone/80" />
               <h2 id="spice-title" className="sr-only">
                 {dict.spice.title}
               </h2>
             </div>
-            <button type="button" className="btn-ghost pointer-events-auto border border-bone/20 px-3 py-2" aria-pressed={vision} onClick={() => useExperience.getState().setSpiceVision(!vision)}>
+            <button type="button" className="btn-ghost pointer-events-auto border border-bone/20 px-3 py-2" aria-pressed={vision} onClick={() => {
+              useExperience.getState().setSpiceVision(!vision);
+              if (!vision) unlock("spice-vision");
+            }}>
               <span className={`h-[7px] w-[7px] rotate-45 ${vision ? "bg-ibad" : "border border-current"}`} aria-hidden />
               {dict.spice.title.split(" ").slice(-1)[0]} · {vision ? "IBAD" : "◌"}
             </button>
@@ -126,7 +130,7 @@ export function Spice() {
             </p>
           </div>
 
-          <p className="t-micro absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-bone/45 sm:block">⟡ {dict.spice.interact}</p>
+          <p data-reading-hide className="t-micro absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-bone/45 sm:block">⟡ {dict.spice.interact}</p>
         </div>
       </div>
     </section>

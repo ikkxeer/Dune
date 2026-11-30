@@ -1,7 +1,7 @@
 export const SITE = {
   name: "DUNE — Arrakis",
   shortName: "DUNE",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://dune-arrakis.vercel.app",
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://dune-arrakis.vercel.app").replace(/\/+$/, ""),
   themeColor: "#080807",
   /** Key used to remember that the cinematic intro has already been seen in this session. */
   introSessionKey: "dune:intro-seen",

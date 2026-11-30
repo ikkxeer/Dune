@@ -5,7 +5,7 @@ import { ScrollTrigger } from "@/animations/gsap";
 import { NAV_SECTIONS } from "@/config/sections";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useExperience } from "@/stores/experience";
-import { scrollToTarget } from "@/services/scroller";
+import { goToChapter } from "@/services/scroller";
 
 /** Vertical journey progress on desktop (with chapter ticks) and a hairline on mobile. */
 export function ProgressRail() {
@@ -46,7 +46,7 @@ export function ProgressRail() {
                 type="button"
                 aria-label={`${dict.nav.goTo} ${dict.nav.sections[section.id]}`}
                 aria-current={current ? "true" : undefined}
-                onClick={() => scrollToTarget(`[data-section="${section.id}"]`, { duration: 2.4 })}
+                onClick={() => goToChapter(section.id)}
                 className="group relative flex items-center gap-3 py-[1px]"
               >
                 <span className={`t-micro pointer-events-none translate-x-2 whitespace-nowrap opacity-0 transition duration-500 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 ${current ? "text-bone" : "text-bone/70"}`}>

@@ -91,6 +91,7 @@ export function ScrollOrchestrator() {
           scene = (topVisible ? above?.scene : below?.scene) ?? null;
         }
       }
+      if (scene === current.scene && current.trackBottom <= y + vh * 0.03) scene = null;
       exp.setActiveScene(scene);
 
       /* veil between two different scenes: peaks when the viewport centre crosses the boundary */
@@ -115,19 +116,25 @@ export function ScrollOrchestrator() {
       runtime.veilMode = mode;
     };
 
-    const trigger = ScrollTrigger.create({ start: 0, end: "max", onUpdate: update, onRefresh: () => { measure(); update(); } });
-    const onResize = () => {
-      measure();
-      update();
-    };
+    const trigger = ScrollTrigger.create({
+      start: 0,
+      end: "max",
+      onUpdate: update,
+      onRefresh: () => { measure(); update(); },
+    });
     measure();
     update();
-    window.addEventListener("resize", onResize);
-    const late = window.setTimeout(onResize, 800);
+    let frame = 0;
+    const main = document.getElementById("main");
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    });
+    if (main) observer.observe(main);
     return () => {
       trigger.kill();
-      window.removeEventListener("resize", onResize);
-      window.clearTimeout(late);
+      observer.disconnect();
+      cancelAnimationFrame(frame);
       runtime.veil = 0;
     };
   }, [introDone]);

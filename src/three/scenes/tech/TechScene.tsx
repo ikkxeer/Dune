@@ -10,7 +10,7 @@ import { createWearTexture } from "@/three/materials";
 import { floorFragment, floorVertex, foldFragment, foldVertex, mistFragment, mistVertex, shieldFragment, shieldVertex, skyFragment, skyVertex } from "./shaders";
 import { useExperience } from "@/stores/experience";
 import { runtime } from "@/stores/runtime";
-import { isSceneActive, useSceneRegistry, useSceneVisible } from "@/three/registry";
+import { useSceneRegistry, useSceneVisible } from "@/three/registry";
 import type { QualityProfile } from "@/services/quality";
 import type { TechId } from "@/content/types";
 import { damp, easeOut, publishAnchor, range } from "@/three/utils";
@@ -33,7 +33,10 @@ const v3 = (v: THREE.Vector3): [number, number, number] => [v.x, v.y, v.z];
 export function TechScene({ profile }: { profile: QualityProfile }) {
   const visible = useSceneVisible("tech");
   const setReady = useSceneRegistry((s) => s.setReady);
-  useEffect(() => setReady("tech"), [setReady]);
+  useEffect(() => {
+    setReady("tech");
+    return () => setReady("tech", false);
+  }, [setReady]);
   return (
     <group visible={visible}>
       <TechWorld profile={profile} />
@@ -55,6 +58,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
   const camPos = useMemo(() => new THREE.Vector3(30, 14, 40), []);
   const camLook = useMemo(() => new THREE.Vector3(), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
+  const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const state = useMemo(() => ({ dist: 40, yaw: 0, pitch: 0.2, hit: -10 }), []);
 
@@ -74,30 +78,31 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
 
   const wear = useMemo(() => createWearTexture(11), []);
   const env = useMemo(() => {
+    if (profile.detail === 0) return null;
     const pmrem = new THREE.PMREMGenerator(gl);
     const room = new RoomEnvironment();
     const target = pmrem.fromScene(room, 0.04);
     room.dispose();
     pmrem.dispose();
-    return target.texture;
-  }, [gl]);
+    return target;
+  }, [gl, profile.detail]);
 
   const mats = useMemo(() => {
     const bump = wear;
     const metal = (color: string, metalness: number, roughness: number) =>
-      new THREE.MeshStandardMaterial({ color, metalness, roughness, roughnessMap: wear, bumpMap: bump, bumpScale: 1.4, envMap: env, envMapIntensity: 0.55, flatShading: true });
+      new THREE.MeshStandardMaterial({ color, metalness, roughness, roughnessMap: wear, bumpMap: bump, bumpScale: 1.4, envMap: env?.texture, envMapIntensity: 0.55, flatShading: true });
     return {
       hull: metal("#7a6650", 0.55, 0.78),
       dark: metal("#2c241e", 0.7, 0.62),
       heavy: metal("#5a4a3a", 0.6, 0.8),
-      glass: new THREE.MeshStandardMaterial({ color: "#8fb0c8", metalness: 0.2, roughness: 0.12, transparent: true, opacity: 0.38, envMap: env, envMapIntensity: 1.6 }),
-      wing: new THREE.MeshStandardMaterial({ color: "#d1b48a", metalness: 0.1, roughness: 0.55, transparent: true, opacity: 0.62, side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.4 }),
-      fabric: new THREE.MeshStandardMaterial({ color: "#44382d", roughness: 0.95, metalness: 0, roughnessMap: wear, bumpMap: bump, bumpScale: 0.6, transparent: true, opacity: 0.88, envMap: env, envMapIntensity: 0.2 }),
+      glass: new THREE.MeshStandardMaterial({ color: "#8fb0c8", metalness: 0.2, roughness: 0.12, transparent: true, opacity: 0.38, envMap: env?.texture, envMapIntensity: 1.6 }),
+      wing: new THREE.MeshStandardMaterial({ color: "#d1b48a", metalness: 0.1, roughness: 0.55, transparent: true, opacity: 0.62, side: THREE.DoubleSide, envMap: env?.texture, envMapIntensity: 0.4 }),
+      fabric: new THREE.MeshStandardMaterial({ color: "#44382d", roughness: 0.95, metalness: 0, roughnessMap: wear, bumpMap: bump, bumpScale: 0.6, transparent: true, opacity: 0.88, envMap: env?.texture, envMapIntensity: 0.2 }),
       ghost: new THREE.MeshStandardMaterial({ color: "#2d2620", roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false }),
       tube: new THREE.MeshStandardMaterial({ color: "#638eb5", emissive: "#2a5a88", emissiveIntensity: 0.8, roughness: 0.4, metalness: 0.2 }),
       fitting: metal("#a98b55", 0.7, 0.5),
       bead: new THREE.MeshBasicMaterial({ color: "#9cc7ee" }),
-      knife: new THREE.MeshStandardMaterial({ color: "#ece6d4", emissive: "#d9d1b8", emissiveIntensity: 0.18, roughness: 0.32, metalness: 0.05, envMap: env, envMapIntensity: 0.8 }),
+      knife: new THREE.MeshStandardMaterial({ color: "#ece6d4", emissive: "#d9d1b8", emissiveIntensity: 0.18, roughness: 0.32, metalness: 0.05, envMap: env?.texture, envMapIntensity: 0.8 }),
       grip: new THREE.MeshStandardMaterial({ color: "#3a2a1f", roughness: 0.9, roughnessMap: wear, bumpMap: bump, bumpScale: 1 }),
       figure: new THREE.MeshStandardMaterial({ color: "#1a1511", roughness: 1 }),
       shield: new THREE.ShaderMaterial({
@@ -111,7 +116,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
       }),
       fold: new THREE.ShaderMaterial({ vertexShader: foldVertex, fragmentShader: foldFragment, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
       mist: new THREE.ShaderMaterial({ vertexShader: mistVertex, fragmentShader: mistFragment, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-      tank: new THREE.MeshStandardMaterial({ color: "#a9c4d4", transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, envMap: env, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false }),
+      tank: new THREE.MeshStandardMaterial({ color: "#a9c4d4", transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, envMap: env?.texture, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false }),
       floor: new THREE.ShaderMaterial({
         vertexShader: floorVertex,
         fragmentShader: floorFragment,
@@ -143,17 +148,18 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
     () => () => {
       Object.values(assets).forEach((entry) => Object.values(entry).forEach((value) => value instanceof THREE.BufferGeometry && value.dispose()));
       assets.stillsuit.tubes.dispose();
-      Object.values(mats).forEach((m) => m.dispose());
-      wear.dispose();
-      env.dispose();
+
     },
-    [assets, mats, wear, env],
+    [assets],
   );
+
+  useEffect(() => () => Object.values(mats).forEach((material) => material.dispose()), [mats]);
+  useEffect(() => () => wear.dispose(), [wear]);
+  useEffect(() => () => env?.dispose(), [env]);
 
   useFrame((frame, dt) => {
     const exp = useExperience.getState();
-    const prewarm = runtime.prewarming;
-    if (exp.activeScene !== "tech" && !prewarm && !isSceneActive("tech")) return;
+    if (exp.activeScene !== "tech") return;
     const t = frame.clock.elapsedTime;
     const item = exp.tech;
     const f = frames[item];
@@ -163,7 +169,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
     /* visibility of models */
     (Object.keys(groups.current) as TechId[]).forEach((id) => {
       const g = groups.current[id];
-      if (g) g.visible = id === item || prewarm;
+      if (g) g.visible = id === item;
     });
 
     /* environment: plinth ↔ sand */
@@ -186,7 +192,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
     const og = groups.current.ornithopter;
     if (og) {
       let y = 2.7;
-      let amp = exp.wings ? 0.32 : 0.08;
+      let amp = exp.wings ? 0.32 : 0;
       let freq = 5.2;
       let bank = 0;
       if (view === "flight") {
@@ -209,7 +215,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
         if (!wing) return;
         const side = assets.ornithopter.pivots[i]![3];
         const phase = i >= 2 ? 1.2 : 0;
-        const a = Math.sin(t * freq + phase) * amp + (view === "flight" ? 0.08 : 0.04);
+        const a = (exp.wings ? Math.sin(t * freq + phase) * amp : 0) + (view === "flight" ? 0.08 : 0.04);
         wing.rotation.z = side * a;
       });
     }
@@ -233,7 +239,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
     /* thumper hammer */
     if (hammerRef.current) {
       const age = (performance.now() - exp.thumperAt) / 1000;
-      const active = age < 6;
+      const active = exp.thumperAt > 0 && age < 6;
       const phase = active ? Math.max(0, Math.sin(t * 8)) : Math.max(0, Math.sin(t * 2.2)) * 0.25;
       hammerRef.current.rotation.z = -phase * 0.5;
     }
@@ -249,18 +255,18 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
     const center = tmp.set(...f.center);
     if (view === "flight") {
       const k = 1 - Math.exp(-3 * dt);
-      const want = new THREE.Vector3(-15 + runtime.pointer.x * 4, 20 + runtime.pointer.y * 2, 40);
+      const want = cameraTarget.set(-15 + runtime.pointer.x * 4, 20 + runtime.pointer.y * 2, 40);
       camPos.lerp(want, k);
-      camLook.lerp(new THREE.Vector3(0, 14.5, 0), k);
+      camLook.lerp(tmp.set(0, 14.5, 0), k);
     } else if (view === "landing") {
       const k = 1 - Math.exp(-3 * dt);
-      camPos.lerp(new THREE.Vector3(-28 + runtime.pointer.x * 4, 9 + runtime.pointer.y * 2, 38), k);
-      camLook.lerp(new THREE.Vector3(0, 9, 0), k);
+      camPos.lerp(cameraTarget.set(-28 + runtime.pointer.x * 4, 9 + runtime.pointer.y * 2, 38), k);
+      camLook.lerp(tmp.set(0, 9, 0), k);
     } else {
       state.dist = damp(state.dist, f.dist / exp.techZoom, 3.5, dt);
       state.yaw = damp(state.yaw, runtime.techDrag.x + t * 0.06 + 0.5 + runtime.pointer.x * 0.12, 4, dt);
       state.pitch = damp(state.pitch, THREE.MathUtils.clamp(0.2 + runtime.techDrag.y + runtime.pointer.y * 0.05, -0.15, 1.15), 4, dt);
-      const want = new THREE.Vector3(
+      const want = cameraTarget.set(
         center.x + Math.sin(state.yaw) * Math.cos(state.pitch) * state.dist,
         center.y + Math.sin(state.pitch) * state.dist,
         center.z + Math.cos(state.yaw) * Math.cos(state.pitch) * state.dist,
@@ -275,10 +281,10 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
     camera.near = 0.05;
     camera.far = 9000;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
 
     /* hotspot anchors */
     const group = groups.current[item];
-    const hotspotIds = new Set(Object.keys(f.hotspots));
     for (const [key, local] of Object.entries(f.hotspots)) {
       if (!group) break;
       tmp.set(...local);
@@ -286,7 +292,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
       publishAnchor(runtime.anchors, `tech-${key}`, tmp, camera, size, view === "inspect");
     }
     runtime.anchors.forEach((entry, key) => {
-      if (key.startsWith("tech-") && !hotspotIds.has(key.slice(5))) entry.visible = false;
+      if (key.startsWith("tech-") && !Object.hasOwn(f.hotspots, key.slice(5))) entry.visible = false;
     });
   });
 
