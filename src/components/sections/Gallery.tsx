@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { revealImage, revealLines } from "@/animations/reveal";
 import { useBundle } from "@/components/experience/ContentContext";
 import { ChapterMark } from "@/components/ui/ChapterMark";
@@ -10,7 +10,9 @@ import { useIsDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { getCommons, getStill } from "@/lib/assets";
 import { gsap } from "@/animations/gsap";
-import { startScroll, stopScroll } from "@/services/scroller";
+import { Modal } from "@/components/ui/Modal";
+import { useExperience } from "@/stores/experience";
+import { useSettings } from "@/stores/settings";
 import type { GalleryCategory } from "@/content/types";
 import type { Bundle } from "@/content/bundle";
 
@@ -41,11 +43,12 @@ function resolve(item: Item) {
 
 export function Gallery() {
   const { gallery } = useBundle();
-  const { dict, lang } = useI18n();
+  const { dict } = useI18n();
   const desktop = useIsDesktop();
   const [filter, setFilter] = useState<GalleryCategory | "all">("all");
   const [open, setOpen] = useState<number | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const reducedMotion = useExperience((state) => state.reducedMotion);
+  const reducedEffects = useSettings((state) => state.reducedEffects);
 
   const items = useMemo(
     () => gallery.map((g) => ({ item: g, res: resolve(g) })).filter((x): x is { item: Item; res: NonNullable<ReturnType<typeof resolve>> } => !!x.res && (filter === "all" || x.item.categories.includes(filter))),
@@ -54,8 +57,8 @@ export function Gallery() {
 
   const root = useGsap<HTMLElement>(
     ({ gsap: g, reduced }, el) => {
-      revealLines(el.querySelector("[data-ga-title]")!, { start: "top 90%" });
       if (reduced) return;
+      revealLines(el.querySelector("[data-ga-title]")!, { start: "top 90%" });
       el.querySelectorAll<HTMLElement>("[data-fig]").forEach((fig) => {
         const frame = fig.querySelector("[data-frame]")!;
         revealImage(frame, null, { from: (["bottom", "left", "right", "top"] as const)[Number(fig.dataset.fig) % 4]!, start: "top 88%" });
@@ -67,28 +70,13 @@ export function Gallery() {
     [filter, desktop],
   );
 
-  /* lightbox */
   useEffect(() => {
-    if (open === null) return;
-    opener.current = document.activeElement as HTMLElement | null;
-    stopScroll();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-      if (e.key === "ArrowRight") setOpen((i) => (i === null ? i : (i + 1) % items.length));
-      if (e.key === "ArrowLeft") setOpen((i) => (i === null ? i : (i - 1 + items.length) % items.length));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      startScroll();
-      opener.current?.focus({ preventScroll: true });
-    };
-  }, [open === null, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (open === null || reducedMotion || reducedEffects) return;
+    const tween = gsap.fromTo("[data-lb-img]", { opacity: 0, scale: 1.025 }, { opacity: 1, scale: 1, duration: 0.35, ease: "cine" });
+    return () => void tween.revert();
+  }, [open, reducedMotion, reducedEffects]);
 
-  useEffect(() => {
-    if (open === null) return;
-    gsap.fromTo("[data-lb-img]", { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.8, ease: "cine" });
-  }, [open]);
+  const go = (delta: number) => setOpen((index) => index === null ? null : (index + delta + items.length) % items.length);
 
   const current = open !== null ? items[open] : null;
 
@@ -140,16 +128,26 @@ export function Gallery() {
       </div>
 
       {current ? (
-        <div role="dialog" aria-modal="true" aria-label={current.item.title} className="fixed inset-0 z-[90] flex flex-col bg-void/97" data-lenis-prevent>
+        <Modal
+          aria-label={current.item.title}
+          onDismiss={() => setOpen(null)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              event.preventDefault();
+              go(event.key === "ArrowLeft" ? -1 : 1);
+            }
+          }}
+          className="dune-modal flex flex-col bg-void text-bone"
+        >
           <div className="flex items-center justify-between px-[var(--gutter)] py-4">
             <p className="t-micro text-sand">
               {String(open! + 1).padStart(2, "0")} {dict.gallery.of} {String(items.length).padStart(2, "0")}
             </p>
             <div className="flex items-center gap-5">
-              <button type="button" className="btn-ghost" onClick={() => setOpen((open! - 1 + items.length) % items.length)} aria-label={dict.a11y.previous}>
+              <button type="button" className="btn-ghost" onClick={() => go(-1)} aria-label={dict.a11y.previous}>
                 ←
               </button>
-              <button type="button" className="btn-ghost" onClick={() => setOpen((open! + 1) % items.length)} aria-label={dict.a11y.next}>
+              <button type="button" className="btn-ghost" onClick={() => go(1)} aria-label={dict.a11y.next}>
                 →
               </button>
               <button type="button" className="btn-line !py-2" onClick={() => setOpen(null)} autoFocus>
@@ -157,7 +155,7 @@ export function Gallery() {
               </button>
             </div>
           </div>
-          <div className="relative min-h-0 flex-1 px-[var(--gutter)]">
+          <div className="relative min-h-[10rem] flex-1 px-[var(--gutter)]">
             <div data-lb-img className="relative mx-auto h-full w-full max-w-[1800px]">
               <Photo id={current.res.photoId} alt={current.item.caption} sizes="100vw" maxFallback={2400} className="block h-full w-full" imgClassName="h-full w-full object-contain" />
             </div>
@@ -188,9 +186,8 @@ export function Gallery() {
               )}
             </p>
           </div>
-        </div>
+        </Modal>
       ) : null}
-      <span className="sr-only">{lang}</span>
     </section>
   );
 }

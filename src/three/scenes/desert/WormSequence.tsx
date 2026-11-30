@@ -260,16 +260,13 @@ export function WormSequence({
 
   useFrame((state, dt) => {
     const active = useExperience.getState().activeScene === "worm";
-    const prewarm = runtime.prewarming;
-    if (group.current) group.current.visible = active || prewarm;
+    if (group.current) group.current.visible = active;
     if (!active) {
-      if (!prewarm) {
-        terrain.uniforms.uMound!.value.z = 0;
-        terrain.uniforms.uCrater!.value.z = 0;
-        terrain.uniforms.uTremor!.value = 0;
-        runtime.wormIntensity = 0;
-      }
-      if (!prewarm) return;
+      terrain.uniforms.uMound!.value.z = 0;
+      terrain.uniforms.uCrater!.value.z = 0;
+      terrain.uniforms.uTremor!.value = 0;
+      runtime.wormIntensity = 0;
+      return;
     }
 
     const t = state.clock.elapsedTime;
@@ -279,7 +276,8 @@ export function WormSequence({
     const emergence = easeInOut(range(p, 0.56, 0.84));
     const aperture = easeOut(range(p, 0.68, 0.86));
     const pullback = easeInOut(range(p, 0.84, 1));
-    const thumpAge = (performance.now() - useExperience.getState().thumperAt) / 1000;
+    const thumperAt = useExperience.getState().thumperAt;
+    const thumpAge = thumperAt > 0 ? (performance.now() - thumperAt) / 1000 : Infinity;
     const thump = thumpAge < 4 ? Math.exp(-thumpAge * 1.2) : 0;
 
     // Atmosphere darkens as the storm of sand rises.

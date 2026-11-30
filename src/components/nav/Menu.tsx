@@ -7,14 +7,12 @@ import { NAV_SECTIONS } from "@/config/sections";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useExperience } from "@/stores/experience";
 import { useSettings } from "@/stores/settings";
-import { scrollToTarget, startScroll, stopScroll } from "@/services/scroller";
+import { goToChapter } from "@/services/scroller";
+import { Modal } from "@/components/ui/Modal";
 import { SoundControl } from "./SoundControl";
 import { SpoilerSelector } from "@/components/ui/SpoilerSelector";
 
-/**
- * Full-screen index. Opening it drags a curtain of dust across the screen from the right;
- * the entries then rise out of masks, one by one.
- */
+/** Full-screen chapter index and experience settings. */
 export function Menu() {
   const { lang, dict } = useI18n();
   const open = useExperience((s) => s.menuOpen);
@@ -22,87 +20,41 @@ export function Menu() {
   const active = useExperience((s) => s.activeSection);
   const reduced = useSettings((s) => s.reducedEffects);
   const setReduced = useSettings((s) => s.setReducedEffects);
-  const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const edge = useRef<HTMLDivElement>(null);
-  const last = useRef<HTMLElement | null>(null);
-  const first = useRef(true);
+  const reducedMotion = useExperience((s) => s.reducedMotion);
 
   useEffect(() => {
-    const el = root.current;
-    const pan = panel.current;
-    if (!el || !pan) return;
-    if (first.current) {
-      first.current = false;
-      gsap.set(pan, { clipPath: "inset(0 0 0 100%)" });
-      gsap.set(edge.current, { xPercent: 100 });
-      return;
-    }
-    const items = el.querySelectorAll<HTMLElement>("[data-menu-item]");
-    const tl = gsap.timeline();
-    if (open) {
-      last.current = document.activeElement as HTMLElement | null;
-      stopScroll();
-      el.removeAttribute("inert");
-      tl.set(el, { visibility: "visible" })
-        .fromTo(pan, { clipPath: "inset(0 0 0 100%)" }, { clipPath: "inset(0 0 0 0%)", duration: 1.15, ease: "veil" })
-        .fromTo(edge.current, { xPercent: 100 }, { xPercent: -8, duration: 1.15, ease: "veil" }, 0)
-        .to(edge.current, { opacity: 0, duration: 0.5 }, 0.9)
-        .fromTo(items, { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.1, stagger: 0.045, ease: "cine" }, 0.5)
-        .fromTo("[data-menu-aside]", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 1, stagger: 0.08 }, 0.8)
-        .add(() => el.querySelector<HTMLElement>("[data-menu-item] a, [data-menu-item] button")?.focus({ preventScroll: true }));
-    } else {
-      startScroll();
-      el.setAttribute("inert", "");
-      tl.to(items, { opacity: 0, duration: 0.35, stagger: 0.015 })
-        .fromTo(edge.current, { xPercent: -8, opacity: 1 }, { xPercent: -110, duration: 0.9, ease: "veil" }, 0)
-        .to(pan, { clipPath: "inset(0 100% 0 0%)", duration: 0.9, ease: "veil" }, 0.05)
-        .set(el, { visibility: "hidden" })
-        .add(() => last.current?.focus({ preventScroll: true }));
-    }
-    return () => void tl.kill();
-  }, [open]);
+    const element = panel.current;
+    if (!open || !element || reduced || reducedMotion) return;
+    const context = gsap.context(() => {
+      gsap.from(element, { opacity: 0, duration: 0.26, ease: "power2.out" });
+      gsap.from("[data-menu-item], [data-menu-aside]", {
+        y: 12, opacity: 0, stagger: 0.025, duration: 0.36, ease: "cine",
+      });
+    }, element);
+    return () => context.revert();
+  }, [open, reduced, reducedMotion]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-      if (e.key === "Tab" && root.current) {
-        const focusables = root.current.querySelectorAll<HTMLElement>("a[href], button, input, [tabindex]:not([tabindex='-1'])");
-        const list = Array.from(focusables).filter((n) => !n.hasAttribute("disabled"));
-        const firstEl = list[0];
-        const lastEl = list[list.length - 1];
-        if (e.shiftKey && document.activeElement === firstEl) {
-          e.preventDefault();
-          lastEl?.focus();
-        } else if (!e.shiftKey && document.activeElement === lastEl) {
-          e.preventDefault();
-          firstEl?.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, setOpen]);
-
-  const go = (id: string) => {
-    setOpen(false);
-    window.setTimeout(() => scrollToTarget(`[data-section="${id}"]`, { duration: 2.6 }), 700);
-  };
+  if (!open) return null;
 
   return (
-    <div
-      ref={root}
+    <Modal
       id="site-menu"
-      role="dialog"
-      aria-modal="true"
       aria-label={dict.nav.index}
-      inert
-      className="fixed inset-0 z-[80] invisible"
+      onDismiss={() => setOpen(false)}
+      className="dune-modal bg-[#0b0908] text-bone"
     >
-      <div ref={panel} className="absolute inset-0 overflow-y-auto bg-[#0b0908] text-bone" data-lenis-prevent>
+      <div ref={panel} className="relative min-h-full">
         <div className="pointer-events-none absolute inset-0 tech-grid opacity-[0.35]" aria-hidden />
         <div className="relative mx-auto grid min-h-full max-w-[1800px] gap-10 px-[var(--gutter)] pb-10 pt-[calc(var(--header-h)+1.5rem)] lg:grid-cols-[1.6fr_1fr]">
+          <button
+            type="button"
+            autoFocus
+            className="btn-ghost absolute right-[var(--gutter)] top-5 min-h-11 text-bone"
+            onClick={() => setOpen(false)}
+          >
+            {dict.nav.closeMenu} <span aria-hidden>✕</span>
+          </button>
           <nav aria-label={dict.nav.index}>
             <p className="t-kicker mb-6 text-sand/70">{dict.nav.index}</p>
             <ol className="group/list">
@@ -113,7 +65,8 @@ export function Menu() {
                       href={`#${section.id}`}
                       onClick={(e) => {
                         e.preventDefault();
-                        go(section.id);
+                        setOpen(false);
+                        requestAnimationFrame(() => goToChapter(section.id));
                       }}
                       aria-current={active === section.id ? "true" : undefined}
                       className="group/item flex items-baseline gap-4 border-b border-bone/10 py-[0.55vh] transition-opacity duration-500 group-hover/list:opacity-35 hover:!opacity-100 focus-visible:!opacity-100 sm:gap-8"
@@ -157,10 +110,6 @@ export function Menu() {
           </aside>
         </div>
       </div>
-      <div ref={edge} className="sand-edge pointer-events-none absolute inset-y-0 left-0 w-[34vw] -translate-x-full" aria-hidden style={{ left: "0" }} />
-      <button type="button" className="sr-only" onClick={() => setOpen(false)}>
-        {dict.nav.closeMenu}
-      </button>
-    </div>
+    </Modal>
   );
 }

@@ -28,6 +28,10 @@ export function Technology() {
   const wings = useExperience((s) => s.wings);
   const zoom = useExperience((s) => s.techZoom);
   const showScale = useExperience((s) => s.techScale);
+  const webgl = useExperience((s) => s.webgl);
+  const reduced = useExperience((s) => s.reducedMotion);
+  const fewerEffects = useSettings((s) => s.reducedEffects);
+  const graphics = webgl && !reduced && !fewerEffects;
   const section = useExperience((s) => s.activeSection);
   const [hotspot, setHotspot] = useState<string | null>(null);
   const busy = useRef(false);
@@ -37,8 +41,8 @@ export function Technology() {
   const isOrnithopter = item.id === "ornithopter";
 
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
-    revealLines(el.querySelector("[data-te-title]")!, { start: "top 90%" });
     if (reduced) return;
+    revealLines(el.querySelector("[data-te-title]")!, { start: "top 90%" });
     g.from(el.querySelectorAll("[data-te-in]"), { opacity: 0, x: (i) => (i % 2 ? 30 : -30), duration: 1.3, stagger: 0.08, scrollTrigger: { trigger: el, start: "top 55%" } });
     g.from(el.querySelectorAll("[data-te-line]"), { scaleX: 0, scaleY: 0, transformOrigin: "left top", duration: 1.8, ease: "veil", scrollTrigger: { trigger: el, start: "top 55%" } });
   });
@@ -53,7 +57,7 @@ export function Technology() {
       resetTechView();
       setHotspot(null);
     };
-    if (!exp.webgl || exp.reducedMotion) return swap();
+    if (!graphics) return swap();
     busy.current = true;
     if (useSettings.getState().sound) getAudio().tick(0.7);
     veilTransition({ mode: 2, peak: 0.92, upDuration: 0.5, downDuration: 1.1, onPeak: swap, onComplete: () => void (busy.current = false) });
@@ -72,8 +76,8 @@ export function Technology() {
   const store = useExperience.getState;
 
   return (
-    <section id="technology" data-section="technology" ref={root} aria-labelledby="technology-title" className="relative h-[165svh] max-lg:h-auto">
-      <div className="sticky top-0 flex h-svh min-h-[46rem] flex-col overflow-hidden max-lg:static max-lg:h-auto max-lg:min-h-0">
+    <section id="technology" data-section="technology" ref={root} aria-labelledby="technology-title" className={"relative " + (graphics ? "h-[165svh] max-lg:h-auto" : "")}>
+      <div className={"relative flex flex-col overflow-hidden " + (graphics ? "lg:sticky lg:top-0 lg:min-h-[max(100svh,46rem)]" : "bg-void/60 py-6")}>
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgb(8_8_7/0.78),transparent_30%,transparent_68%,rgb(8_8_7/0.78))] max-lg:hidden" aria-hidden />
 
         {/* technical frame */}
@@ -84,7 +88,7 @@ export function Technology() {
         </div>
 
         {/* drag surface (viewer) */}
-        <div className="absolute inset-0 touch-pan-y max-lg:static max-lg:order-2 max-lg:h-[56svh]" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} data-cursor={view === "inspect" ? "drag" : undefined} aria-hidden />
+        {graphics ? <div className="absolute inset-0 touch-pan-y max-lg:static max-lg:order-2 max-lg:h-[56svh]" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp} data-cursor={view === "inspect" ? "drag" : undefined} aria-hidden /> : null}
 
         <div className="pointer-events-none relative z-10 grid flex-1 grid-cols-12 gap-6 px-[var(--gutter)] pb-6 pt-[calc(var(--header-h)+1rem)] max-lg:order-1 max-lg:flex max-lg:flex-col max-lg:pb-0">
           {/* left: title + index */}
@@ -99,15 +103,14 @@ export function Technology() {
             <p data-te-in className="t-micro mb-3 mt-8 text-sand/70 max-lg:mt-5">
               {dict.technology.index}
             </p>
-            <ol data-te-in className="flex gap-px border-y border-bone/15 max-lg:overflow-x-auto max-lg:scrollbar-none lg:flex-col lg:border-y-0 lg:border-l" role="tablist" aria-label={dict.technology.index}>
+            <ol data-te-in className="flex gap-px border-y border-bone/15 max-lg:overflow-x-auto max-lg:scrollbar-none lg:flex-col lg:border-y-0 lg:border-l" role="group" aria-label={dict.technology.index}>
               {technology.map((t, i) => {
                 const on = t.id === techId;
                 return (
-                  <li key={t.id} role="presentation" className="max-lg:shrink-0">
+                  <li key={t.id} className="max-lg:shrink-0">
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={on}
+                      aria-pressed={on}
                       onClick={() => choose(t.id)}
                       className={`group relative flex w-full items-baseline gap-3 px-4 py-[0.55rem] text-left transition-colors ${on ? "bg-bone/10 text-bone" : "text-bone/55 hover:bg-bone/5 hover:text-bone"}`}
                     >
@@ -121,17 +124,17 @@ export function Technology() {
             </ol>
           </div>
 
-          <div className="col-span-6 max-lg:hidden" />
+          <div className={graphics ? "col-span-4 max-lg:hidden xl:col-span-5" : "col-span-1 max-lg:hidden"} />
 
           {/* right: record */}
-          <div className="pointer-events-auto col-span-3 flex min-h-0 flex-col max-lg:w-full max-lg:bg-void/70 max-lg:p-4">
+          <div className={"pointer-events-auto flex min-h-0 flex-col border-l border-bone/15 bg-void/65 p-4 max-lg:w-full " + (graphics ? "lg:col-span-5 xl:col-span-4" : "lg:col-span-8")}>
             <p className="t-micro text-sand/70">
               {dict.technology.record} · {String(technology.indexOf(item) + 1).padStart(2, "0")} / {String(technology.length).padStart(2, "0")} · {item.category}
             </p>
             <h3 key={item.id} className="t-title mt-3 animate-[fadein_0.9s_both] !text-[clamp(1.15rem,1.9vw,2.3rem)] [overflow-wrap:anywhere]">
               {item.name}
             </h3>
-            <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-3 lg:max-h-[46svh]" data-lenis-prevent>
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-3 lg:max-h-[min(46svh,34rem)]" data-lenis-prevent>
               <p className="t-body !text-[0.92rem] !leading-[1.6] !text-bone/80">
                 <RichText text={item.summary} />
               </p>
@@ -175,12 +178,12 @@ export function Technology() {
         </div>
 
         {/* controls */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-[var(--gutter)] max-lg:static max-lg:order-3 max-lg:bg-void/70 max-lg:pb-4 max-lg:pt-2">
+        {graphics ? <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-[var(--gutter)] max-lg:static max-lg:order-3 max-lg:bg-void/70 max-lg:pb-4 max-lg:pt-2">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border border-bone/20 bg-void/70 px-5 py-3 backdrop-blur-sm">
             {isOrnithopter ? (
-              <div className="flex items-center gap-4" role="radiogroup" aria-label="View">
+              <div className="flex items-center gap-4" role="group" aria-label={dict.technology.rotate}>
                 {VIEWS.map((v) => (
-                  <button key={v} type="button" role="radio" aria-checked={view === v} className="btn-ghost" onClick={() => store().setTechView(v)}>
+                  <button key={v} type="button" aria-pressed={view === v} className="btn-ghost" onClick={() => store().setTechView(v)}>
                     <span className={`inline-block h-[6px] w-[6px] rotate-45 border ${view === v ? "border-spice bg-spice" : "border-current"}`} aria-hidden />
                     {dict.technology.views[v]}
                   </button>
@@ -217,9 +220,9 @@ export function Technology() {
             ) : null}
             {view === "inspect" ? <span className="t-micro hidden text-bone/45 xl:inline">⟲ {dict.technology.rotate}</span> : null}
           </div>
-        </div>
+        </div> : null}
 
-        {item.hotspots.map((h, i) => (
+        {graphics && item.hotspots.map((h, i) => (
           <AnchorButton key={`${item.id}-${h.id}`} anchor={`tech-${h.id}`} enabled={section === "technology" && view === "inspect"} onActivate={() => setHotspot(hotspot === h.id ? null : h.id)} label={h.label} selected={hotspot === h.id} className="-ml-3 -mt-3">
             <span className="relative grid h-6 w-6 place-items-center">
               <span className={`absolute inset-0 rotate-45 border transition-colors ${hotspot === h.id ? "border-spice bg-spice/30" : "border-bone/80 bg-void/50"}`} />

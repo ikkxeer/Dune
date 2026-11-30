@@ -46,15 +46,16 @@ export function Houses() {
   const home = planets.find((p) => p.id === faction.homeworld);
 
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
-    revealLines(el.querySelector("[data-ho-title]")!, { start: "top 90%" });
     if (reduced) return;
+    revealLines(el.querySelector("[data-ho-title]")!, { start: "top 90%" });
     g.from(el.querySelectorAll("[data-ho-in]"), { opacity: 0, y: 30, duration: 1.3, stagger: 0.09, scrollTrigger: { trigger: el, start: "top 55%" } });
   });
 
   const select = (next: FactionId) => {
+    sigilFound(next);
     if (next === id || busy.current) return;
     const exp = useExperience.getState();
-    if (exp.reducedMotion) {
+    if (exp.reducedMotion || useSettings.getState().reducedEffects) {
       setId(next);
       return;
     }
@@ -69,10 +70,10 @@ export function Houses() {
       .to(wipe.current, { clipPath: "inset(0 100% 0 0%)", duration: 0.8, ease: "veil" }, "+=0.08");
   };
 
-  const sigilFound = (key: string) => {
+  function sigilFound(key: string) {
     found.current.add(key);
     if (found.current.size >= 3) unlock("house-sigils");
-  };
+  }
 
   const style = { ["--bg" as string]: faction.palette.bg, ["--ink" as string]: faction.palette.ink, ["--accent" as string]: faction.palette.accent, ["--accent-2" as string]: faction.palette.secondary, background: faction.palette.bg } as CSSProperties;
 
@@ -99,15 +100,14 @@ export function Houses() {
         </div>
 
         {/* faction selector */}
-        <div data-ho-in className="mt-16 grid gap-px border border-[color:var(--line)] bg-[color:var(--line)] sm:grid-cols-3 lg:grid-cols-6" role="tablist" aria-label={dict.houses.title}>
+        <div data-ho-in className="mt-16 grid gap-px border border-[color:var(--line)] bg-[color:var(--line)] sm:grid-cols-3 lg:grid-cols-6" role="group" aria-label={dict.houses.title}>
           {factions.map((f) => {
             const on = f.id === id;
             return (
               <button
                 key={f.id}
                 type="button"
-                role="tab"
-                aria-selected={on}
+                aria-pressed={on}
                 onClick={() => select(f.id)}
                 className={`group relative flex items-center gap-4 p-4 text-left transition-colors duration-700 ${on ? "bg-[color:var(--accent)]/15" : "bg-[color:var(--bg)] hover:bg-[color:var(--ink)]/5"}`}
               >
@@ -195,7 +195,7 @@ export function Houses() {
           <div className="lg:col-span-5">
             <div className="relative mx-auto aspect-square w-full max-w-[26rem] text-[color:var(--accent)]">
               <Sigil id={id} className="absolute inset-0 h-full w-full" strokeWidth={0.9} />
-              <button type="button" className="absolute inset-0 cursor-default" tabIndex={-1} aria-hidden onPointerEnter={() => sigilFound(id)} />
+              <span className="absolute inset-0" aria-hidden onPointerEnter={() => sigilFound(id)} />
             </div>
 
             <div className="mt-10 border border-[color:var(--line)] p-4">

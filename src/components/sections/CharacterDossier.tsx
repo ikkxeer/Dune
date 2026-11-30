@@ -11,61 +11,30 @@ import { PORTRAITS } from "@/config/portraits";
 import { useI18n } from "@/i18n/I18nProvider";
 import { getCommons } from "@/lib/assets";
 import { useExperience } from "@/stores/experience";
-import { startScroll, stopScroll } from "@/services/scroller";
+import { Modal } from "@/components/ui/Modal";
+import { useSettings } from "@/stores/settings";
 import type { CSSProperties } from "react";
 
 /** Full-screen character file: palette, portrait and the spoiler-gated story, with prev/next navigation. */
 export function CharacterDossier() {
   const { characters, factions, planets, films } = useBundle();
-  const { dict, lang } = useI18n();
+  const { dict } = useI18n();
   const id = useExperience((s) => s.character);
   const setCharacter = useExperience((s) => s.setCharacter);
   const root = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const reducedMotion = useExperience((s) => s.reducedMotion);
+  const reducedEffects = useSettings((s) => s.reducedEffects);
+  const calm = reducedMotion || reducedEffects;
   const character = characters.find((c) => c.id === id) ?? null;
   const index = character ? characters.indexOf(character) : -1;
 
   useEffect(() => {
-    if (!character) return;
-    opener.current = document.activeElement as HTMLElement | null;
-    stopScroll();
-    const el = root.current!;
-    gsap.fromTo(el, { clipPath: "circle(0% at 50% 100%)" }, { clipPath: "circle(150% at 50% 100%)", duration: 1.1, ease: "veil" });
-    gsap.from(el.querySelectorAll("[data-d-in]"), { opacity: 0, y: 28, duration: 1.1, stagger: 0.07, delay: 0.5, ease: "cine" });
-    el.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCharacter(null);
-      if (e.key === "ArrowRight") setCharacter(characters[(index + 1) % characters.length]!.id);
-      if (e.key === "ArrowLeft") setCharacter(characters[(index - 1 + characters.length) % characters.length]!.id);
-      if (e.key === "Tab") {
-        const f = Array.from(el.querySelectorAll<HTMLElement>("button, a[href]")).filter((n) => !n.hasAttribute("disabled"));
-        if (!f.length) return;
-        const first = f[0]!;
-        const last = f[f.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      startScroll();
-      opener.current?.focus({ preventScroll: true });
-    };
-    // Re-run only when the dossier opens or closes, not when navigating between characters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character === null]);
-
-  useEffect(() => {
-    if (!character || !root.current) return;
-    gsap.fromTo(root.current.querySelector("[data-d-body]"), { opacity: 0 }, { opacity: 1, duration: 0.6 });
+    if (!id || !root.current) return;
     root.current.querySelector<HTMLElement>("[data-d-scroll]")?.scrollTo({ top: 0 });
-  }, [id, character]);
+    if (calm) return;
+    const tween = gsap.fromTo(root.current.querySelector("[data-d-body]"), { opacity: 0 }, { opacity: 1, duration: 0.3 });
+    return () => void tween.revert();
+  }, [id, calm]);
 
   if (!character) return null;
   const faction = factions.find((f) => f.id === character.faction);
@@ -76,8 +45,19 @@ export function CharacterDossier() {
   const go = (delta: number) => setCharacter(characters[(index + delta + characters.length) % characters.length]!.id);
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-labelledby="dossier-name" className="themed fixed inset-0 z-[85] overflow-hidden" style={style} data-lenis-prevent>
-      <div className="grid h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <Modal
+      aria-labelledby="dossier-name"
+      onDismiss={() => setCharacter(null)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          go(event.key === "ArrowLeft" ? -1 : 1);
+        }
+      }}
+      className="dune-modal themed overflow-hidden"
+      style={style}
+    >
+      <div ref={root} className="grid h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="relative hidden lg:block">
           <Photo id={portrait} alt={`${character.name} — ${character.actor}`} sizes="42vw" maxFallback={1440} focal={asset?.focal} />
           <div className="absolute inset-0 mix-blend-multiply" style={{ background: character.palette.bg, opacity: 0.4 }} aria-hidden />
@@ -102,7 +82,7 @@ export function CharacterDossier() {
                 <button type="button" className="btn-ghost" onClick={() => go(1)} aria-label={dict.a11y.next}>
                   →
                 </button>
-                <button type="button" className="btn-line !py-2" onClick={() => setCharacter(null)}>
+                <button type="button" className="btn-line !py-2" onClick={() => setCharacter(null)} autoFocus>
                   {dict.a11y.close} ✕
                 </button>
               </div>
@@ -203,10 +183,9 @@ export function CharacterDossier() {
                 </div>
               </div>
             ) : null}
-            <p className="sr-only">{lang}</p>
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

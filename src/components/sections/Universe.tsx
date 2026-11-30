@@ -13,7 +13,7 @@ import { parallax, revealImage, revealLines, scrubWords } from "@/animations/rev
 import { AnchorButton } from "@/components/ui/AnchorButton";
 import { PLANET_ORDER } from "@/config/arrakis-map";
 import { useExperience } from "@/stores/experience";
-import { scrollToTarget } from "@/services/scroller";
+import { goToChapter } from "@/services/scroller";
 
 /** Chapter tones: the light of the backdrop shifts as the narrative moves from politics to spice to faith. */
 const TONES: Record<string, string> = {
@@ -64,7 +64,7 @@ export function Universe() {
   });
 
   return (
-    <section id="universe" data-section="universe" ref={root} aria-labelledby="universe-title" className="relative">
+    <section id="universe" data-section="universe" ref={root} aria-labelledby="universe-title" className="relative overflow-x-clip">
       <div data-tone className="pointer-events-none absolute inset-0" style={{ backgroundColor: "transparent" }} aria-hidden />
 
       {/* intro */}
@@ -85,7 +85,7 @@ export function Universe() {
               enabled={section === "universe"}
               onActivate={() => {
                 useExperience.getState().setPlanet(id);
-                scrollToTarget('[data-section="arrakis"]', { duration: 2.8 });
+                goToChapter("arrakis");
               }}
               label={`${dict.arrakis.travelTo} ${planet?.name ?? id}`}
               className="-translate-x-1/2"
@@ -113,12 +113,12 @@ export function Universe() {
               {String(i + 1).padStart(2, "0")}
             </div>
 
-            <div className={`relative grid w-full items-center gap-10 lg:grid-cols-12 ${right ? "" : ""}`}>
+            <div className="relative grid w-full min-w-0 items-center gap-10 lg:grid-cols-12">
               <div className={`${right ? "lg:order-2 lg:col-start-7 lg:col-span-5" : "lg:col-span-5"} relative z-10`}>
                 <p data-fade className="t-kicker text-spice">
                   {chapter.kicker}
                 </p>
-                <h3 id={`uni-${chapter.id}`} data-lines className="t-title mt-5 max-w-[12ch]">
+                <h3 id={`uni-${chapter.id}`} data-lines className="t-title mt-5 max-w-[12ch] [overflow-wrap:anywhere]">
                   {chapter.title}
                 </h3>
                 <p data-lines className="t-body mt-8 max-w-[52ch] !text-bone/80">

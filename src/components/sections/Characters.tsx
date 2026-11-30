@@ -7,7 +7,7 @@ import { SpoilerSelector } from "@/components/ui/SpoilerSelector";
 import { CharacterDossier } from "./CharacterDossier";
 import { PORTRAITS } from "@/config/portraits";
 import { useGsap } from "@/hooks/useGsap";
-import { useIsDesktop } from "@/hooks/useMedia";
+import { useCinematicDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useExperience } from "@/stores/experience";
 import { revealLines } from "@/animations/reveal";
@@ -28,14 +28,14 @@ const MOOD_IMAGE: Record<Mood, string> = {
 export function Characters() {
   const { characters, factions } = useBundle();
   const { dict, lang } = useI18n();
-  const desktop = useIsDesktop();
+  const desktop = useCinematicDesktop();
   const setCharacter = useExperience((s) => s.setCharacter);
 
   const root = useGsap<HTMLElement>(
     ({ gsap, reduced }, el) => {
       const track = el.querySelector<HTMLElement>("[data-track]")!;
-      revealLines(el.querySelector("[data-ch-title]")!, { start: "top 90%" });
       if (reduced) return;
+      revealLines(el.querySelector("[data-ch-title]")!, { start: "top 90%" });
 
       if (desktop) {
         const dist = () => Math.max(0, track.scrollWidth - window.innerWidth);
@@ -81,10 +81,10 @@ export function Characters() {
             <div className="mt-10">
               <SpoilerSelector />
             </div>
-            <p className="t-micro mt-10 flex items-center gap-4 text-bone/50">
+            {desktop ? <p className="t-micro mt-10 flex items-center gap-4 text-bone/50">
               <span className="h-px w-16 bg-bone/30" aria-hidden />
               {dict.characters.drag} →
-            </p>
+            </p> : null}
           </div>
 
           {characters.map((c, i) => {

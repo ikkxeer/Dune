@@ -23,16 +23,19 @@ export function Loader() {
   const mark = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const pct = useRef<HTMLSpanElement>(null);
-  const skipRef = useRef(false);
+  const [skipped, setSkipped] = useState(false);
   const speedRef = useRef({ v: 1 });
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState(() => useExperience.getState().introDone);
   const [stage, setStage] = useState<"fonts" | "engine" | "terrain" | "shaders" | "ready">("fonts");
   const sound = useSettings((s) => s.sound);
   const reducedMotion = useExperience((s) => s.reducedMotion);
-  const webgl = useExperience((s) => s.webgl);
+  const ready = useExperience((s) => s.webgl !== null);
+  const reducedEffects = useSettings((s) => s.reducedEffects);
+  const calm = reducedMotion || reducedEffects;
 
   /* sand particles on a 2D canvas */
   useEffect(() => {
+    if (!ready || gone || calm || skipped) return;
     const cv = canvas.current;
     if (!cv) return;
     const ctx = cv.getContext("2d");
@@ -74,11 +77,20 @@ export function Loader() {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, []);
+  }, [ready, gone, calm, skipped]);
+
+  useEffect(() => {
+    if (!ready || gone) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSkipped(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, gone]);
 
   /* progress choreography */
   useEffect(() => {
-    if (webgl === null) return;
+    if ((!ready && !calm) || gone) return;
     const seen = (() => {
       try {
         return sessionStorage.getItem(SITE.introSessionKey) === "1";
@@ -86,42 +98,47 @@ export function Loader() {
         return false;
       }
     })();
-    const minMs = reducedMotion ? 500 : seen ? 900 : 3600;
+    const minMs = seen ? 0 : 1100;
     const start = performance.now();
     let shown = 0;
-    let finishing = false;
     let raf = 0;
+    let timeline: gsap.core.Timeline | undefined;
 
+    const elapsedOverBudget = () => performance.now() - start >= 8000;
     const finish = () => {
-      finishing = true;
       try {
         sessionStorage.setItem(SITE.introSessionKey, "1");
       } catch {
         /* ignore */
       }
-      const fast = seen || skipRef.current || reducedMotion;
-      const tl = gsap.timeline({
+      if (calm || skipped || location.hash) {
+        useExperience.getState().setIntroDone(true, true);
+        setGone(true);
+        return;
+      }
+      const fast = seen || elapsedOverBudget();
+      const tl = timeline = gsap.timeline({
         defaults: { ease: "power2.inOut" },
         onComplete: () => setGone(true),
       });
       if (!fast) {
-        tl.to(speedRef.current, { v: 9, duration: 1.4, ease: "power3.in" });
-        tl.to(mark.current, { opacity: 0, letterSpacing: "0.5em", filter: "blur(6px)", duration: 1.8, ease: "power2.out" }, 0.3);
-        tl.to(".loader-meta", { opacity: 0, duration: 0.8 }, 0.2);
+        tl.to(speedRef.current, { v: 6, duration: 0.9, ease: "power3.in" });
+        tl.to(mark.current, { opacity: 0, letterSpacing: "0.5em", filter: "blur(6px)", duration: 1, ease: "power2.out" }, 0.3);
+        tl.to(root.current?.querySelectorAll(".loader-meta") ?? [], { opacity: 0, duration: 0.8 }, 0.2);
       } else {
         tl.to(mark.current, { opacity: 0, duration: 0.5 }, 0);
-        tl.to(".loader-meta", { opacity: 0, duration: 0.3 }, 0);
+        tl.to(root.current?.querySelectorAll(".loader-meta") ?? [], { opacity: 0, duration: 0.3 }, 0);
       }
-      const revealAt = fast ? 0.35 : 1.5;
+      const revealAt = fast ? 0.22 : 0.8;
       tl.add(() => {
         useExperience.getState().setIntroDone(true);
-        if (webgl) {
+        if (useExperience.getState().webgl) {
           runtime.veilMode = 0;
           runtime.veilPulse = 1;
-          gsap.to(runtime, { veilPulse: 0, duration: fast ? 1.4 : 3.2, ease: "power2.inOut", delay: 0.15 });
+          gsap.to(runtime, { veilPulse: 0, duration: fast ? 0.9 : 1.6, ease: "power2.inOut", delay: 0.15 });
         }
       }, revealAt);
-      tl.to(root.current, { opacity: 0, duration: fast ? 0.5 : 1.3, ease: "power1.inOut" }, revealAt + 0.1);
+      tl.to(root.current, { opacity: 0, duration: fast ? 0.25 : 0.65, ease: "power1.inOut" }, revealAt + 0.1);
     };
 
     const tick = () => {
@@ -132,27 +149,34 @@ export function Loader() {
         return prev === next ? prev : next;
       });
       const elapsed = performance.now() - start;
-      const paced = Math.min(1, elapsed / minMs);
-      const target = skipRef.current ? real : Math.min(real, 0.15 + paced * 0.85);
+      if (skipped || calm || location.hash || elapsedOverBudget()) {
+        finish();
+        return;
+      }
+      const paced = minMs ? Math.min(1, elapsed / minMs) : 1;
+      const target = Math.min(real, 0.15 + paced * 0.85);
       shown += (Math.min(target, 1) - shown) * 0.07;
       if (shown > 0.9995 || (real >= 1 && paced >= 1 && shown > 0.985)) shown = 1;
       if (mark.current) mark.current.style.clipPath = `inset(-10% ${(1 - Math.min(1, shown * 1.04)) * 100}% -10% 0)`;
       if (bar.current) bar.current.style.transform = `scaleX(${shown})`;
       if (pct.current) pct.current.textContent = String(Math.round(shown * 100)).padStart(3, "0");
-      if (shown >= 1 && !finishing) {
+      if (shown >= 1) {
         finish();
         return;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [webgl, reducedMotion]);
+    return () => {
+      cancelAnimationFrame(raf);
+      timeline?.kill();
+    };
+  }, [ready, gone, calm, skipped]);
 
-  if (gone) return null;
+  if (gone || !ready || calm) return null;
 
   return (
-    <div ref={root} role="status" aria-live="polite" aria-label={dict.loader.label} className="fixed inset-0 z-[100] overflow-hidden bg-void text-bone">
+    <div ref={root} className="fixed inset-0 z-[100] overflow-hidden bg-void text-bone">
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden />
       <div className="vignette !z-0" aria-hidden />
 
@@ -169,8 +193,8 @@ export function Loader() {
 
       <div className="loader-meta absolute bottom-0 left-0 right-0 px-[var(--gutter)] pb-7">
         <div className="mb-4 flex items-end justify-between gap-6">
-          <p className="t-kicker text-sand/80">{dict.loader.stages[stage]}</p>
-          <p className="font-mono text-3xl tabular-nums text-bone/90 sm:text-5xl">
+          <p role="status" className="t-kicker text-sand/80">{dict.loader.stages[stage]}</p>
+          <p aria-hidden className="font-mono text-3xl tabular-nums text-bone/90 sm:text-5xl">
             <span ref={pct}>000</span>
             <span className="ml-1 text-sm text-sand/60">%</span>
           </p>
@@ -182,9 +206,7 @@ export function Loader() {
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => {
-              skipRef.current = true;
-            }}
+            onClick={() => setSkipped(true)}
           >
             {dict.loader.skip} →
           </button>

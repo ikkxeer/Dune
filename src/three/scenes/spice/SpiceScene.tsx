@@ -6,14 +6,18 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { shaftFragment, shaftVertex, spiceFragment, spiceVertex } from "./shaders";
 import { useExperience } from "@/stores/experience";
 import { runtime } from "@/stores/runtime";
-import { isSceneActive, useSceneRegistry, useSceneVisible } from "@/three/registry";
+import { useSceneRegistry, useSceneVisible } from "@/three/registry";
 import type { QualityProfile } from "@/services/quality";
+import { mulberry32 } from "@/lib/noise";
 import { damp, easeInOut, range } from "@/three/utils";
 
 export function SpiceScene({ profile }: { profile: QualityProfile }) {
   const visible = useSceneVisible("spice");
   const setReady = useSceneRegistry((s) => s.setReady);
-  useEffect(() => setReady("spice"), [setReady]);
+  useEffect(() => {
+    setReady("spice");
+    return () => setReady("spice", false);
+  }, [setReady]);
   return (
     <group visible={visible}>
       <SpiceWorld profile={profile} />
@@ -33,8 +37,9 @@ function SpiceWorld({ profile }: { profile: QualityProfile }) {
   const cloud = useMemo(() => {
     const count = profile.spiceParticles;
     const geometry = new THREE.BufferGeometry();
+    const random = mulberry32(81);
     const seeds = new Float32Array(count * 4);
-    for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
+    for (let i = 0; i < seeds.length; i++) seeds[i] = random();
     geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
     const material = new THREE.ShaderMaterial({
@@ -75,14 +80,15 @@ function SpiceWorld({ profile }: { profile: QualityProfile }) {
     () => () => {
       cloud.geometry.dispose();
       cloud.material.dispose();
-      shafts.dispose();
     },
-    [cloud, shafts],
+    [cloud],
   );
+
+  useEffect(() => () => shafts.dispose(), [shafts]);
 
   useFrame((frame, dt) => {
     const exp = useExperience.getState();
-    if (exp.activeScene !== "spice" && !runtime.prewarming && !isSceneActive("spice")) return;
+    if (exp.activeScene !== "spice") return;
     const t = frame.clock.elapsedTime;
     const p = runtime.progress.spice;
 
@@ -106,6 +112,7 @@ function SpiceWorld({ profile }: { profile: QualityProfile }) {
     camera.near = 0.5;
     camera.far = 4000;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     u.uFocus!.value = dolly;
 
     /* pointer → world plane z = 0 */

@@ -3,19 +3,25 @@
 import { getAudio } from "./engine";
 import { useSettings } from "@/stores/settings";
 
-/** Single entry point for toggling sound. Must be called from a user gesture. */
+let request = 0;
+let requested = false;
+
+/** Start Web Audio from a user gesture and ignore superseded toggle requests. */
 export async function setSoundEnabled(on: boolean) {
+  const version = ++request;
+  requested = on;
   const settings = useSettings.getState();
   const audio = getAudio();
-  if (on) {
-    try {
-      await audio.enable(settings.volume);
-      settings.setSound(true);
-    } catch {
-      settings.setSound(false);
-    }
-  } else {
+  if (!on) {
     audio.disable();
     settings.setSound(false);
+    return;
+  }
+  try {
+    await audio.enable(settings.volume);
+    if (version === request) settings.setSound(true);
+    else if (!requested) audio.disable();
+  } catch {
+    if (version === request) settings.setSound(false);
   }
 }

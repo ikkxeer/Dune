@@ -8,12 +8,13 @@ import { useExperience } from "@/stores/experience";
 import { useSettings } from "@/stores/settings";
 import { SECTIONS } from "@/config/sections";
 import { LOCALES, LOCALE_TAGS } from "@/i18n/config";
-import { scrollToTarget } from "@/services/scroller";
+import { goToChapter } from "@/services/scroller";
 
 /** Discreet top bar: logo left; chapter indicator, sound, language, effects and the menu on the right. */
 export function Header() {
   const { lang, dict } = useI18n();
   const section = useExperience((s) => s.activeSection);
+  const ready = useExperience((s) => s.introDone);
   const menuOpen = useExperience((s) => s.menuOpen);
   const setMenuOpen = useExperience((s) => s.setMenuOpen);
   const reduced = useSettings((s) => s.reducedEffects);
@@ -36,10 +37,10 @@ export function Header() {
         href={`/${lang}`}
         onClick={(e) => {
           e.preventDefault();
-          scrollToTarget(0, { duration: 2.6 });
+          goToChapter("home");
         }}
         className="pointer-events-auto flex items-center gap-3 text-bone"
-        aria-label="DUNE — home"
+        aria-label={"DUNE — " + dict.nav.sections.home}
         data-cursor="hover"
       >
         <SunMark className="h-7 w-7 text-spice" />
@@ -53,14 +54,14 @@ export function Header() {
         <span className="t-micro hidden text-bone/40 xl:inline">· {config.coords}</span>
       </div>
 
-      <div className="pointer-events-auto flex items-center gap-4 sm:gap-6">
-        <SoundControl />
+      <div className="pointer-events-auto flex min-w-0 items-center gap-2 sm:gap-6">
+        <SoundControl compact />
         <a
           href={`/${other}`}
-          hrefLang={other}
-          lang={other}
+          hrefLang={LOCALE_TAGS[other].html}
+          lang={LOCALE_TAGS[other].html}
           onClick={switchLanguage}
-          className="btn-ghost"
+          className="btn-ghost min-h-11 min-w-9"
           aria-label={dict.nav.switchTo}
           title={dict.nav.switchTo}
           data-cursor="hover"
@@ -80,9 +81,11 @@ export function Header() {
         <Magnetic>
           <button
             type="button"
-            className="btn-ghost group gap-3"
+            disabled={!ready}
+            className="btn-ghost group min-h-11 min-w-9 justify-center gap-3"
             aria-expanded={menuOpen}
-            aria-controls="site-menu"
+            aria-controls={menuOpen ? "site-menu" : undefined}
+            aria-haspopup="dialog"
             aria-label={menuOpen ? dict.nav.closeMenu : dict.nav.openMenu}
             onClick={() => setMenuOpen(!menuOpen)}
             data-cursor="hover"

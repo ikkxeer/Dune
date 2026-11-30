@@ -29,6 +29,7 @@ export function Photo({ id, alt, sizes = "100vw", className, imgClassName, prior
         width={asset.width}
         height={asset.height}
         loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         decoding="async"
         draggable={false}
         className={imgClassName ?? "h-full w-full object-cover"}

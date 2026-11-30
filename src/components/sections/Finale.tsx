@@ -49,7 +49,7 @@ export function Finale() {
 
   return (
     <section id="finale" data-section="finale" ref={root} aria-label={dict.nav.sections.finale} className="relative">
-      <div data-scene-track className="relative h-[340svh]">
+      <div data-scene-track data-reading-track="finale" className="relative h-[340svh]">
         <div className="sticky top-0 h-svh overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(8_8_7/0.25),transparent_30%,transparent_55%,rgb(8_8_7/0.5))]" aria-hidden />
           <div className="absolute inset-x-[var(--gutter)] top-[22vh] mx-auto max-w-[min(54rem,100%)] text-center">
@@ -61,7 +61,7 @@ export function Finale() {
             <div className="w-[min(70vw,760px)] overflow-hidden text-bone" aria-hidden>
               <FinaleMark />
             </div>
-            <p data-fin-sub className="t-kicker mt-6 text-sand opacity-0">
+            <p data-fin-sub className="t-kicker mt-6 text-sand">
               {dict.finale.year}
             </p>
           </div>

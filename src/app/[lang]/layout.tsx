@@ -19,6 +19,8 @@ const serif = Cormorant_Garamond({
 const sans = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
 }
@@ -30,49 +32,17 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
-  const { lang: raw } = await params;
-  const lang: Lang = isLocale(raw) ? raw : DEFAULT_LOCALE;
-  const dict = getDictionary(lang);
-  return {
-    metadataBase: new URL(SITE.url),
-    title: { default: dict.meta.title, template: `%s · ${SITE.shortName}` },
-    description: dict.meta.description,
-    keywords: dict.meta.keywords.split(", "),
-    applicationName: SITE.name,
-    authors: [{ name: "DUNE — fan-made" }],
-    alternates: {
-      canonical: `/${lang}`,
-      languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])),
-    },
-    openGraph: {
-      type: "website",
-      siteName: SITE.name,
-      title: dict.meta.title,
-      description: dict.meta.description,
-      url: `/${lang}`,
-      locale: LOCALE_TAGS[lang].og,
-      alternateLocale: LOCALES.filter((l) => l !== lang).map((l) => LOCALE_TAGS[l].og),
-    },
-    twitter: { card: "summary_large_image", title: dict.meta.title, description: dict.meta.description },
-    robots: { index: true, follow: true },
-  };
-}
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
+  applicationName: SITE.name,
+};
 
 export default async function RootLayout({ children, params }: { children: ReactNode; params: Promise<{ lang: string }> }) {
   const { lang: raw } = await params;
   const lang: Lang = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const dict = getDictionary(lang);
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: SITE.name,
-    url: `${SITE.url}/${lang}`,
-    inLanguage: LOCALE_TAGS[lang].html,
-    description: dict.meta.description,
-  };
   return (
-    <html lang={LOCALE_TAGS[lang].html} className={`${display.variable} ${serif.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang={LOCALE_TAGS[lang].html} className={`${display.variable} ${serif.variable} ${sans.variable} ${mono.variable}`}>
       <body className="bg-void text-bone antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:bg-bone focus:px-4 focus:py-2 focus:text-void">
           {dict.a11y.skip}
@@ -80,7 +50,6 @@ export default async function RootLayout({ children, params }: { children: React
         <I18nProvider lang={lang} dict={dict}>
           {children}
         </I18nProvider>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </body>
     </html>
   );

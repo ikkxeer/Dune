@@ -8,13 +8,12 @@ import { CanonBadge } from "@/components/ui/CanonBadge";
 import { ChapterMark } from "@/components/ui/ChapterMark";
 import { RichText } from "@/components/ui/RichText";
 import { SpoilerGate } from "@/components/ui/SpoilerGate";
+import { useMedia } from "@/hooks/useMedia";
 import { useGsap } from "@/hooks/useGsap";
 import { useUnlock } from "@/hooks/useSecrets";
 import { useI18n } from "@/i18n/I18nProvider";
 import { runtime } from "@/stores/runtime";
 import { useExperience } from "@/stores/experience";
-import { useSettings } from "@/stores/settings";
-import { getAudio } from "@/services/audio/engine";
 
 /** Progress windows (0..1 of the sequence) in which each phase's copy is on screen. */
 const WINDOWS: [number, number][] = [
@@ -28,6 +27,7 @@ const WINDOWS: [number, number][] = [
 export function Sandworm() {
   const { sandworm } = useBundle();
   const { dict } = useI18n();
+  const compact = useMedia("(max-width: 639px), (max-height: 679px)");
   const unlock = useUnlock();
   const meter = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLSpanElement>(null);
@@ -36,11 +36,11 @@ export function Sandworm() {
   const holdBar = useRef<HTMLSpanElement>(null);
 
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
+    if (reduced || compact) return;
     revealLines(el.querySelector("[data-sw-title]")!, { start: "top 90%" });
     el.querySelectorAll("[data-sw-topic]").forEach((t) => {
       t.querySelectorAll("[data-lines]").forEach((n) => revealLines(n, { start: "top 90%" }));
     });
-    if (reduced) return;
     const track = el.querySelector("[data-scene-track]")!;
     const phases = el.querySelectorAll<HTMLElement>("[data-phase]");
     g.set(phases, { opacity: 0, y: 40 });
@@ -53,7 +53,7 @@ export function Sandworm() {
         .to(phase, { opacity: i === 4 ? 1 : 0, y: i === 4 ? 0 : -50, ease: "power2.in", duration: 0.2 }, 0.8);
     });
     g.fromTo("[data-sw-hud]", { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: { trigger: track, start: "top 60%", end: "top top", scrub: true } });
-  });
+  }, [compact]);
 
   /* seismic meter, driven straight from the render state */
   useEffect(() => {
@@ -68,7 +68,12 @@ export function Sandworm() {
   }, []);
 
   /* the thumper: hold to hammer the sand */
+  useEffect(() => () => {
+    if (hold.current) cancelAnimationFrame(hold.current.raf);
+  }, []);
+
   const startHold = () => {
+    if (hold.current) return;
     const state = { start: performance.now(), raf: 0, fired: false };
     hold.current = state;
     const loop = () => {
@@ -77,10 +82,9 @@ export function Sandworm() {
       if (k >= 1 && !state.fired) {
         state.fired = true;
         useExperience.getState().triggerThumper();
-        if (useSettings.getState().sound) getAudio().thump();
         unlock("thumper");
       }
-      state.raf = requestAnimationFrame(loop);
+      if (!state.fired) state.raf = requestAnimationFrame(loop);
     };
     state.raf = requestAnimationFrame(loop);
   };
@@ -92,10 +96,10 @@ export function Sandworm() {
 
   return (
     <section id="sandworm" data-section="sandworm" ref={root} aria-labelledby="sandworm-title" className="relative">
-      <div data-scene-track className="relative h-[620svh]">
-        <div className="sticky top-0 h-svh overflow-hidden">
+      <div data-scene-track data-flow={compact || undefined} data-reading-track="worm" className="relative h-[620svh]">
+        <div data-reading-stage className="sticky top-0 h-svh overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(8_8_7/0.5),transparent_30%,transparent_55%,rgb(8_8_7/0.7))]" aria-hidden />
-          <div className="absolute inset-x-[var(--gutter)] top-[calc(var(--header-h)+0.5rem)]">
+          <div data-reading-heading className="absolute inset-x-[var(--gutter)] top-[calc(var(--header-h)+0.5rem)]">
             <ChapterMark numeral="06" kicker={dict.sandworm.kicker} coords="SHAI-HULUD" className="text-bone/80" />
             <h2 id="sandworm-title" data-sw-title className="t-display mt-5 !text-[clamp(2rem,5vw,5.2rem)]">
               {dict.sandworm.title}
@@ -104,8 +108,8 @@ export function Sandworm() {
           </div>
 
           {/* phase copy */}
-          <div className="absolute inset-x-[var(--gutter)] bottom-[clamp(5rem,14vh,9rem)] max-w-[min(34rem,100%)] lg:max-w-[28rem]">
-            <div className="relative h-[clamp(14rem,36vh,22rem)]">
+          <div data-reading-copy className="absolute inset-x-[var(--gutter)] bottom-[clamp(5rem,14vh,9rem)] max-w-[min(34rem,100%)] lg:max-w-[28rem]">
+            <div data-reading-list className="relative h-[clamp(14rem,36vh,22rem)]">
               {sandworm.phases.map((phase, i) => (
                 <div key={phase.id} data-phase className="absolute inset-x-0 bottom-0">
                   <p data-p className="t-kicker text-spice">
@@ -126,7 +130,7 @@ export function Sandworm() {
           </div>
 
           {/* HUD */}
-          <div data-sw-hud className="pointer-events-none absolute bottom-[clamp(5rem,14vh,9rem)] right-[var(--gutter)] flex items-end gap-4 text-bone">
+          <div data-sw-hud data-reading-hide className="pointer-events-none absolute bottom-[clamp(5rem,14vh,9rem)] right-[var(--gutter)] flex items-end gap-4 text-bone">
             <div className="text-right">
               <p className="t-micro text-sand/70">{dict.sandworm.intensity}</p>
               <p className="font-mono text-4xl tabular-nums">
@@ -143,7 +147,7 @@ export function Sandworm() {
           </div>
 
           {/* thumper secret */}
-          <div className="absolute inset-x-0 bottom-5 flex justify-center">
+          <div data-reading-action className="absolute inset-x-0 bottom-5 flex justify-center">
             <button
               type="button"
               className="btn-ghost group relative overflow-hidden border border-bone/20 px-4 py-2 text-bone/55 hover:text-bone"
@@ -151,8 +155,21 @@ export function Sandworm() {
               onPointerUp={endHold}
               onPointerLeave={endHold}
               onPointerCancel={endHold}
-              onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !hold.current && startHold()}
-              onKeyUp={endHold}
+              onKeyDown={(e) => {
+                if (e.key !== " " && e.key !== "Enter") return;
+                e.preventDefault();
+                startHold();
+              }}
+              onKeyUp={(e) => {
+                if (e.key === " " || e.key === "Enter") endHold();
+              }}
+              onBlur={endHold}
+              onClick={(e) => {
+                if (e.detail === 0 && !hold.current) {
+                  useExperience.getState().triggerThumper();
+                  unlock("thumper");
+                }
+              }}
               aria-label={dict.secrets.thumper}
               data-cursor="hold"
             >

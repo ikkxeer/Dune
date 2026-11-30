@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { revealLines } from "@/animations/reveal";
 import { useBundle } from "@/components/experience/ContentContext";
 import { ChapterMark } from "@/components/ui/ChapterMark";
 import { Photo } from "@/components/ui/Photo";
 import { useGsap } from "@/hooks/useGsap";
-import { useIsDesktop } from "@/hooks/useMedia";
+import { useCinematicDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { getCommons } from "@/lib/assets";
-import { startScroll, stopScroll } from "@/services/scroller";
+import { Modal } from "@/components/ui/Modal";
 import type { FilmId } from "@/content/types";
 
 /** Real filming-region photographs stand in for stills: no frames from the films are reproduced. */
@@ -22,14 +22,14 @@ const BACKDROP: Record<FilmId, string> = {
 export function Films() {
   const { films } = useBundle();
   const { dict, lang } = useI18n();
-  const desktop = useIsDesktop();
+  const desktop = useCinematicDesktop();
   const [trailer, setTrailer] = useState<{ id: string; title: string } | null>(null);
   const fmtDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat(lang === "es" ? "es-ES" : "en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(iso)) : "—");
 
   const root = useGsap<HTMLElement>(
     ({ gsap, reduced }, el) => {
-      revealLines(el.querySelector("[data-fi-title]")!, { start: "top 90%" });
       if (reduced) return;
+      revealLines(el.querySelector("[data-fi-title]")!, { start: "top 90%" });
       const panels = gsap.utils.toArray<HTMLElement>(el.querySelectorAll("[data-film]"));
       if (desktop) {
         const stage = el.querySelector("[data-fi-stage]")!;
@@ -55,27 +55,14 @@ export function Films() {
     [desktop],
   );
 
-  useEffect(() => {
-    if (!trailer) return;
-    stopScroll();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setTrailer(null);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      startScroll();
-    };
-  }, [trailer]);
-
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-
   return (
-    <section id="films" data-section="films" ref={root} aria-labelledby="films-title" className="relative z-10 bg-void">
+    <section id="films" data-section="films" ref={root} aria-labelledby="films-title" className="relative z-10 overflow-x-clip bg-void">
       <div data-fi-stage className={desktop ? "relative h-svh overflow-hidden" : "relative"}>
         {films.map((film, i) => {
           const asset = getCommons(BACKDROP[film.id]);
           const upcoming = film.status === "upcoming";
           return (
-            <article key={film.id} data-film aria-labelledby={`film-${film.id}`} className={desktop ? "absolute inset-0 bg-void" : "relative min-h-svh"}>
+            <article key={film.id} data-film aria-labelledby={`film-${film.id}`} className={desktop ? "absolute inset-0 bg-void" : "relative min-h-svh overflow-hidden"}>
               <div data-bg className={`absolute inset-0 ${desktop ? "" : "h-[48svh]"}`}>
                 <div className="graded absolute inset-0 opacity-70">
                   <Photo id={BACKDROP[film.id]} alt={asset?.description[lang] ?? ""} sizes="100vw" maxFallback={1600} />
@@ -84,8 +71,8 @@ export function Films() {
                 <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-void to-transparent" />
               </div>
 
-              <div className={`relative grid h-full gap-10 px-[var(--gutter)] ${desktop ? "grid-cols-12 pb-14 pt-[calc(var(--header-h)+1rem)]" : "pb-16 pt-[34svh]"}`}>
-                <div className="col-span-12 flex items-start justify-between max-lg:absolute max-lg:inset-x-[var(--gutter)] max-lg:top-[calc(var(--header-h)+1rem)]">
+              <div className={`relative grid h-full min-w-0 gap-10 px-[var(--gutter)] ${desktop ? "grid-cols-12 pb-14 pt-[calc(var(--header-h)+1rem)]" : "grid-cols-[minmax(0,1fr)] pb-16 pt-[34svh]"}`}>
+                <div className="min-w-0 lg:col-span-12 flex flex-wrap items-start justify-between gap-3 max-lg:absolute max-lg:inset-x-[var(--gutter)] max-lg:top-[calc(var(--header-h)+1rem)]">
                   {i === 0 ? (
                     <div>
                       <ChapterMark numeral="08" kicker={dict.films.kicker} coords="2021 — 2024" className="text-bone/80" />
@@ -104,8 +91,8 @@ export function Films() {
                   </p>
                 </div>
 
-                <div className="col-span-12 self-end lg:col-span-6">
-                  <h3 id={`film-${film.id}`} data-fi-copy className="t-display !text-[clamp(2.2rem,6vw,6.4rem)]">
+                <div className="min-w-0 lg:col-span-12 self-end lg:col-span-6">
+                  <h3 id={`film-${film.id}`} data-fi-copy className="t-display !text-[clamp(2.2rem,6vw,6.4rem)] [overflow-wrap:anywhere]">
                     {film.localTitle}
                   </h3>
                   <p data-fi-copy className="t-lead mt-4 text-sand">
@@ -126,7 +113,6 @@ export function Films() {
                   <div data-fi-copy className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
                     {film.trailer ? (
                       <button
-                        ref={(n) => void (i === 0 && (triggerRef.current = n))}
                         type="button"
                         className="btn-line"
                         onClick={() => setTrailer({ id: film.trailer!.youtubeId, title: film.trailer!.title })}
@@ -139,7 +125,7 @@ export function Films() {
                   </div>
                 </div>
 
-                <div className="col-span-12 self-end lg:col-span-4 lg:col-start-9">
+                <div className="min-w-0 lg:col-span-12 self-end lg:col-span-4 lg:col-start-9">
                   <dl data-fi-copy className="grid grid-cols-[7rem_1fr] border-t border-bone/20">
                     {(
                       [
@@ -184,7 +170,7 @@ export function Films() {
                   ) : null}
                 </div>
 
-                <p aria-hidden className="pointer-events-none absolute bottom-[-0.12em] right-[var(--gutter)] select-none font-display text-[clamp(6rem,19vw,19rem)] leading-none text-transparent [-webkit-text-stroke:1px_rgb(232_217_190_/_0.14)] max-lg:hidden">
+                <p aria-hidden className="pointer-events-none absolute bottom-[-0.12em] right-[var(--gutter)] select-none font-display text-[clamp(6rem,19vw,19rem)] leading-none text-transparent [-webkit-text-stroke:1px_rgb(232_217_190_/_0.14)] hidden lg:block">
                   {film.year}
                 </p>
                 {asset ? (
@@ -199,7 +185,14 @@ export function Films() {
       </div>
 
       {trailer ? (
-        <div role="dialog" aria-modal="true" aria-label={trailer.title} className="fixed inset-0 z-[90] grid place-items-center bg-void/95 p-4" onClick={() => setTrailer(null)}>
+        <Modal
+          aria-label={trailer.title}
+          onDismiss={() => setTrailer(null)}
+          className="dune-modal grid place-items-center bg-void p-4 text-bone"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setTrailer(null);
+          }}
+        >
           <div className="w-full max-w-[min(1200px,92vw)]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <p className="t-micro text-sand">{trailer.title}</p>
@@ -218,7 +211,7 @@ export function Films() {
               />
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </section>
   );

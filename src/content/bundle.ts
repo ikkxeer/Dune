@@ -14,6 +14,11 @@ import { lexicon } from "./lexicon";
 import { archiveCards } from "./archive";
 import { galleryItems } from "./gallery";
 
+export const getArchive = cache((lang: Lang) => ({
+  archiveCards: localize(archiveCards, lang),
+  lexicon: localize(lexicon, lang),
+}));
+
 /** All editorial content for one language. Only the active language is serialised to the client. */
 export const getBundle = cache((lang: Lang) => ({
   universe: localize(universe, lang),
@@ -27,8 +32,7 @@ export const getBundle = cache((lang: Lang) => ({
   spice: localize(spice, lang),
   films: localize(films, lang),
   timeline: localize(timeline, lang),
-  lexicon: localize(lexicon, lang),
-  archiveCards: localize(archiveCards, lang),
+  ...getArchive(lang),
   gallery: localize(galleryItems, lang),
 }));
 
