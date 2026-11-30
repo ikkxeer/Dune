@@ -139,7 +139,7 @@ export function buildOrnithopter(detail = 1): OrnithopterGeometry {
   membrane.rotateX(-Math.PI / 2);
   const spar = new THREE.CylinderGeometry(0.07, 0.04, 9.2, 6);
   const sparG = place(spar, [4.6, 0.04, -0.3], [0, 0, Math.PI / 2]);
-  const veins: Part[] = [membrane.toNonIndexed(), sparG];
+  const veins: Part[] = [membrane, sparG];
   for (let i = 1; i < 6; i++) {
     const x = i * 1.55;
     veins.push(place(new THREE.BoxGeometry(0.035, 0.05, 1.1 - i * 0.08), [x, 0.05, 0.05]));

@@ -32,7 +32,6 @@ export function Arrakis() {
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
     if (reduced) return;
     revealLines(el.querySelector("[data-ar-title]")!, { start: "top 90%" });
-    g.from(el.querySelectorAll("[data-ar-in]"), { opacity: 0, y: 24, duration: 1.4, stagger: 0.1, scrollTrigger: { trigger: el, start: "top 60%" } });
     el.querySelectorAll("[data-dossier]").forEach((row) => {
       row.querySelectorAll("[data-lines]").forEach((n) => revealLines(n, { start: "top 90%" }));
       g.from(row.querySelector("[data-dnum]"), { opacity: 0, x: -30, duration: 1.4, scrollTrigger: { trigger: row, start: "top 85%" } });
