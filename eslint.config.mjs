@@ -5,6 +5,15 @@ const config = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
+    // The render loop of a WebGL scene mutates three.js objects and shared uniforms every frame by design,
+    // and builds procedural geometry with Math.random(): the React Compiler purity rules do not apply there.
+    files: ["src/three/**/*.{ts,tsx}"],
+    rules: {
+      "react-hooks/immutability": "off",
+      "react-hooks/purity": "off",
+    },
+  },
+  {
     ignores: [".next/**", "node_modules/**", "out/**", "test-results/**", "playwright-report/**", "next-env.d.ts"],
   },
   {

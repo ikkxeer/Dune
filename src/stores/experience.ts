@@ -27,6 +27,7 @@ interface ExperienceState {
   techView: TechView;
   wings: boolean;
   techZoom: number;
+  techScale: boolean;
   faction: FactionId;
   character: CharacterId | null;
   spiceVision: boolean;
@@ -47,6 +48,7 @@ interface ExperienceState {
   setTechView: (view: TechView) => void;
   setWings: (wings: boolean) => void;
   setTechZoom: (zoom: number) => void;
+  setTechScale: (on: boolean) => void;
   setFaction: (faction: FactionId) => void;
   setCharacter: (character: CharacterId | null) => void;
   setSpiceVision: (on: boolean) => void;
@@ -75,6 +77,7 @@ export const useExperience = create<ExperienceState>()((set, get) => ({
   techView: "inspect",
   wings: true,
   techZoom: 1,
+  techScale: false,
   faction: "atreides",
   character: null,
   spiceVision: false,
@@ -98,6 +101,7 @@ export const useExperience = create<ExperienceState>()((set, get) => ({
   setTech: (tech) => set({ tech }),
   setTechView: (techView) => set({ techView }),
   setWings: (wings) => set({ wings }),
+  setTechScale: (techScale) => set({ techScale }),
   setTechZoom: (techZoom) => set({ techZoom: Math.min(1.8, Math.max(0.6, techZoom)) }),
   setFaction: (faction) => set({ faction }),
   setCharacter: (character) => set({ character }),

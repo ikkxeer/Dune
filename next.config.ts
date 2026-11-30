@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com" }],
   },
   experimental: {
+    globalNotFound: true,
     optimizePackageImports: ["@react-three/drei", "three"],
   },
   async headers() {
