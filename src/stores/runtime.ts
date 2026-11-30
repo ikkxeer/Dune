@@ -42,8 +42,33 @@ export const runtime = {
   globeDrag: { x: 0, y: 0 },
   /** Rotation requested by dragging the tech model (radians). */
   techDrag: { x: 0, y: 0 },
+  /** Horizontal shift of the framing (fraction of the viewport width) so 3D subjects clear the UI. */
+  viewShift: 0,
+  /** Vertical counterpart of `viewShift` (fraction of the viewport height; positive moves the subject up). */
+  viewShiftY: 0,
   /** Screen-space projections written by the canvas, read by DOM overlays (CSS px). */
   anchors: new Map<string, { x: number; y: number; visible: boolean }>(),
 };
 
 export type Runtime = typeof runtime;
+
+/** Drag helpers kept next to the state they mutate so components never write to it directly. */
+export function rotateGlobe(dx: number, dy: number) {
+  runtime.globeDrag.x += dx;
+  runtime.globeDrag.y = Math.max(-0.9, Math.min(0.9, runtime.globeDrag.y + dy));
+}
+
+export function resetGlobe() {
+  runtime.globeDrag.x = 0;
+  runtime.globeDrag.y = 0;
+}
+
+export function rotateTech(dx: number, dy: number) {
+  runtime.techDrag.x += dx;
+  runtime.techDrag.y = Math.max(-0.4, Math.min(1.1, runtime.techDrag.y + dy));
+}
+
+export function resetTechView() {
+  runtime.techDrag.x = 0;
+  runtime.techDrag.y = 0;
+}
