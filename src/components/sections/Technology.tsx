@@ -39,7 +39,7 @@ export function Technology() {
   const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
     revealLines(el.querySelector("[data-te-title]")!, { start: "top 90%" });
     if (reduced) return;
-    g.from(el.querySelectorAll("[data-te-in]"), { opacity: 0, x: (i) => (i % 2 ? 30 : -30), duration: 1.3, stagger: 0.08, scrollTrigger: { trigger: el, start: "top 55%" } });
+    g.from(el.querySelectorAll("[data-te-in]"), { opacity: 0, y: 30, duration: 1.3, stagger: 0.08, scrollTrigger: { trigger: el, start: "top 55%" } });
     g.from(el.querySelectorAll("[data-te-line]"), { scaleX: 0, scaleY: 0, transformOrigin: "left top", duration: 1.8, ease: "veil", scrollTrigger: { trigger: el, start: "top 55%" } });
   });
 
@@ -84,11 +84,11 @@ export function Technology() {
         </div>
 
         {/* drag surface (viewer) */}
-        <div className="absolute inset-0 touch-pan-y max-lg:static max-lg:order-2 max-lg:h-[56svh]" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} data-cursor={view === "inspect" ? "drag" : undefined} aria-hidden />
+        <div className="absolute inset-0 touch-pan-y max-lg:static max-lg:order-2 max-lg:h-[46svh]" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} data-cursor={view === "inspect" ? "drag" : undefined} aria-hidden />
 
-        <div className="pointer-events-none relative z-10 grid flex-1 grid-cols-12 gap-6 px-[var(--gutter)] pb-6 pt-[calc(var(--header-h)+1rem)] max-lg:order-1 max-lg:flex max-lg:flex-col max-lg:pb-0">
+        <div className="pointer-events-none relative z-10 grid flex-1 grid-cols-12 gap-6 px-[var(--gutter)] pb-6 pt-[calc(var(--header-h)+1rem)] max-lg:contents">
           {/* left: title + index */}
-          <div className="pointer-events-auto col-span-3 flex flex-col max-lg:w-full">
+          <div className="pointer-events-auto col-span-3 flex flex-col max-lg:order-1 max-lg:w-full max-lg:px-[var(--gutter)] max-lg:pt-[calc(var(--header-h)+1rem)]">
             <ChapterMark numeral="05" kicker={dict.technology.kicker} coords="HOLTZMAN · IX" className="text-bone/80" />
             <h2 id="technology-title" data-te-title className="t-title mt-5 max-w-[11ch] !text-[clamp(1.4rem,2.6vw,2.8rem)]">
               {dict.technology.title}
@@ -124,7 +124,7 @@ export function Technology() {
           <div className="col-span-6 max-lg:hidden" />
 
           {/* right: record */}
-          <div className="pointer-events-auto col-span-3 flex min-h-0 flex-col max-lg:w-full max-lg:bg-void/70 max-lg:p-4">
+          <div className="pointer-events-auto col-span-3 flex min-h-0 flex-col max-lg:order-3 max-lg:w-full max-lg:bg-void/75 max-lg:px-[var(--gutter)] max-lg:py-6">
             <p className="t-micro text-sand/70">
               {dict.technology.record} · {String(technology.indexOf(item) + 1).padStart(2, "0")} / {String(technology.length).padStart(2, "0")} · {item.category}
             </p>
@@ -175,7 +175,7 @@ export function Technology() {
         </div>
 
         {/* controls */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-[var(--gutter)] max-lg:static max-lg:order-3 max-lg:bg-void/70 max-lg:pb-4 max-lg:pt-2">
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-[var(--gutter)] max-lg:static max-lg:order-4 max-lg:bg-void/75 max-lg:pb-6 max-lg:pt-2">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border border-bone/20 bg-void/70 px-5 py-3 backdrop-blur-sm">
             {isOrnithopter ? (
               <div className="flex items-center gap-4" role="radiogroup" aria-label="View">

@@ -23,7 +23,10 @@ export function Boot() {
 
   /* capabilities + persisted state */
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__dune = { runtime, useExperience, useLoading, ScrollTrigger };
+    // Debug / still-capture hook (see scripts/capture-stills.ts). Always on in development, opt-in (?capture=1) in production.
+    if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("capture")) {
+      (window as unknown as Record<string, unknown>).__dune = { runtime, useExperience, useLoading, ScrollTrigger };
+    }
     setupGsap();
     void useSettings.persist.rehydrate();
     const exp = useExperience.getState();

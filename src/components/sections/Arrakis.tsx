@@ -83,7 +83,7 @@ export function Arrakis() {
   return (
     <section id="arrakis" data-section="arrakis" ref={root} aria-labelledby="arrakis-title" className="themed relative" style={themeStyle}>
       {/* stage */}
-      <div className="relative h-svh min-h-[44rem] overflow-hidden">
+      <div className="relative min-h-svh overflow-hidden lg:h-svh lg:min-h-[44rem]">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgb(8_8_7/0.82),rgb(8_8_7/0.35)_45%,transparent_70%)] max-lg:bg-[linear-gradient(to_bottom,rgb(8_8_7/0.55),transparent_35%,rgb(8_8_7/0.8)_80%)]" aria-hidden />
 
         {/* drag surface */}
@@ -97,16 +97,19 @@ export function Arrakis() {
           aria-hidden
         />
 
-        <div className="pointer-events-none relative z-10 grid h-full grid-rows-[auto_1fr_auto] px-[var(--gutter)] pb-8 pt-[calc(var(--header-h)+1rem)]">
+        <div className="pointer-events-none relative z-10 grid min-h-svh grid-rows-[auto_auto_auto_auto] lg:h-full lg:min-h-0 lg:grid-rows-[auto_1fr_auto] px-[var(--gutter)] pb-8 pt-[calc(var(--header-h)+1rem)]">
           <div>
             <ChapterMark numeral="02" kicker={dict.arrakis.kicker} coords="CANOPUS III" className="text-[color:var(--ink)]/80" />
-            <h2 id="arrakis-title" data-ar-title className="t-display mt-6">
+            <h2 id="arrakis-title" data-ar-title className={`t-display mt-6 ${planet.name.length > 9 ? "!text-[clamp(1.8rem,4.2vw,5rem)]" : ""}`}>
               {planet.name}
             </h2>
           </div>
 
+          {/* the globe shows through this window on small screens */}
+          <div className="h-[38svh] lg:hidden" aria-hidden />
+
           {/* info panel */}
-          <div className="pointer-events-auto my-6 max-w-[min(34rem,100%)] self-center">
+          <div className="pointer-events-auto my-6 max-w-[min(34rem,100%)] self-center max-lg:bg-void/55 max-lg:p-4">
             <div key={`${planetId}-${locationId ?? "planet"}`} className="animate-[fadein_0.9s_var(--ease-cine)_both]">
               {location ? (
                 <article>
@@ -227,7 +230,7 @@ export function Arrakis() {
                 <span className={`absolute inset-0 rotate-45 border ${selected ? "border-[color:var(--accent)] bg-[color:var(--accent)]/30" : "border-bone/70"}`} />
                 <span className="absolute inset-0 rotate-45 animate-ping border border-[color:var(--accent)] opacity-40" />
                 <span className="h-1 w-1 rounded-full bg-bone" />
-                <span className="t-micro absolute left-9 top-1/2 -translate-y-1/2 whitespace-nowrap text-bone drop-shadow-[0_1px_6px_rgb(0_0_0_/_0.9)]">{l.name}</span>
+                <span className={`t-micro absolute left-9 top-1/2 -translate-y-1/2 whitespace-nowrap text-bone drop-shadow-[0_1px_6px_rgb(0_0_0_/_0.9)] ${selected ? "" : "max-sm:hidden"}`}>{l.name}</span>
               </span>
             </AnchorButton>
           );

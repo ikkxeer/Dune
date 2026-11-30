@@ -7,7 +7,7 @@ import { SpoilerSelector } from "@/components/ui/SpoilerSelector";
 import { CharacterDossier } from "./CharacterDossier";
 import { PORTRAITS } from "@/config/portraits";
 import { useGsap } from "@/hooks/useGsap";
-import { useIsDesktop } from "@/hooks/useMedia";
+import { useCalm, useIsDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useExperience } from "@/stores/experience";
 import { revealLines } from "@/animations/reveal";
@@ -28,7 +28,9 @@ const MOOD_IMAGE: Record<Mood, string> = {
 export function Characters() {
   const { characters, factions } = useBundle();
   const { dict, lang } = useI18n();
-  const desktop = useIsDesktop();
+  const wide = useIsDesktop();
+  const calm = useCalm();
+  const desktop = wide && !calm;
   const setCharacter = useExperience((s) => s.setCharacter);
 
   const root = useGsap<HTMLElement>(

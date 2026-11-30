@@ -68,7 +68,7 @@ export function Director() {
     // Frame the subject beside (or above) the UI panels.
     const wide = size.width >= 1024;
     const target = wide && exp.activeScene === "arrakis" ? 0.2 : 0;
-    const targetY = !wide && exp.activeScene === "tech" ? 0.2 : !wide && exp.activeScene === "arrakis" ? 0.12 : 0;
+    const targetY = !wide && exp.activeScene === "tech" ? 0.2 : !wide && exp.activeScene === "arrakis" ? 0.1 : 0;
     runtime.viewShift = damp(runtime.viewShift, target, 3, dt);
     runtime.viewShiftY = damp(runtime.viewShiftY, targetY, 3, dt);
     const cam = camera as THREE.PerspectiveCamera;

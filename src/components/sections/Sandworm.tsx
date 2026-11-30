@@ -35,14 +35,27 @@ export function Sandworm() {
   const hold = useRef<{ start: number; raf: number; fired: boolean } | null>(null);
   const holdBar = useRef<HTMLSpanElement>(null);
 
-  const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
+  const root = useGsap<HTMLElement>(({ gsap: g, ScrollTrigger, reduced }, el) => {
     revealLines(el.querySelector("[data-sw-title]")!, { start: "top 90%" });
     el.querySelectorAll("[data-sw-topic]").forEach((t) => {
       t.querySelectorAll("[data-lines]").forEach((n) => revealLines(n, { start: "top 90%" }));
     });
-    if (reduced) return;
     const track = el.querySelector("[data-scene-track]")!;
     const phases = el.querySelectorAll<HTMLElement>("[data-phase]");
+    if (reduced) {
+      // No tweening: each phase simply switches on while the reader is inside its window.
+      g.set(phases, { opacity: 0 });
+      phases.forEach((phase, i) => {
+        const [a, b] = WINDOWS[i]!;
+        ScrollTrigger.create({
+          trigger: track,
+          start: () => `top+=${a * (track.clientHeight - innerHeight)} top`,
+          end: () => `top+=${b * (track.clientHeight - innerHeight)} top`,
+          onToggle: (self) => g.set(phase, { opacity: self.isActive || (i === 4 && self.progress === 1) ? 1 : 0 }),
+        });
+      });
+      return;
+    }
     g.set(phases, { opacity: 0, y: 40 });
     phases.forEach((phase, i) => {
       const [a, b] = WINDOWS[i]!;
@@ -126,8 +139,8 @@ export function Sandworm() {
           </div>
 
           {/* HUD */}
-          <div data-sw-hud className="pointer-events-none absolute bottom-[clamp(5rem,14vh,9rem)] right-[var(--gutter)] flex items-end gap-4 text-bone">
-            <div className="text-right">
+          <div data-sw-hud className="pointer-events-none absolute bottom-[clamp(5rem,14vh,9rem)] right-[var(--gutter)] flex items-end gap-4 text-bone max-sm:bottom-auto max-sm:top-[calc(var(--header-h)+7.5rem)] max-sm:flex-row-reverse max-sm:items-start">
+            <div className="text-right max-sm:text-left">
               <p className="t-micro text-sand/70">{dict.sandworm.intensity}</p>
               <p className="font-mono text-4xl tabular-nums">
                 <span ref={readout}>000</span>
@@ -137,7 +150,7 @@ export function Sandworm() {
                 ◆ {dict.sandworm.wormsign}
               </p>
             </div>
-            <div className="relative h-40 w-[3px] overflow-hidden bg-bone/15 sm:h-56">
+            <div className="relative h-16 w-[3px] overflow-hidden bg-bone/15 sm:h-56">
               <div ref={meter} className="absolute inset-x-0 bottom-0 h-full origin-bottom bg-spice" style={{ transform: "scaleY(0.02)" }} />
             </div>
           </div>

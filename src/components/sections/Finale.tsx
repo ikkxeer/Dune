@@ -36,6 +36,7 @@ export function Finale() {
   const root = useGsap<HTMLElement>(({ gsap, reduced: calm }, el) => {
     if (calm) {
       gsap.set("[data-fin-glyph]", { yPercent: 0 });
+      gsap.set("[data-fin-sub]", { opacity: 1 });
       return;
     }
     const track = el.querySelector<HTMLElement>("[data-scene-track]")!;

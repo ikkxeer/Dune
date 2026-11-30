@@ -130,7 +130,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
       carryall: { center: [0, 4, 0], dist: 120, plinth: 3.4, scale: { at: [-20, -14, 0] }, hotspots: Object.fromEntries(Object.entries(assets.carryall.hotspots).map(([k, v]) => [k, v3(v)])) },
       stillsuit: { center: [0, 0.95, 0], dist: 4.2, plinth: 0.16, scale: null, hotspots: Object.fromEntries(Object.entries(assets.stillsuit.hotspots).map(([k, v]) => [k, v3(v)])) },
       "holtzman-shield": { center: [0, 0.95, 0], dist: 5.6, plinth: 0.2, scale: null, hotspots: { generator: [0, 0.98, 0.18], "slow-blade": [-0.32, 0.95, -0.4], lasgun: [0.9, 1.3, -0.7] } },
-      crysknife: { center: [0, 0.55, 0], dist: 3.0, plinth: 0.1, scale: null, hotspots: Object.fromEntries(Object.entries(assets.crysknife.hotspots).map(([k, v]) => [k, [v.x * 1.5, v.y * 1.5 + 0.2, v.z]])) },
+      crysknife: { center: [0, 0.95, 0], dist: 5.2, plinth: 0.12, scale: null, hotspots: Object.fromEntries(Object.entries(assets.crysknife.hotspots).map(([k, v]) => [k, [v.x * 1.5, v.y * 1.5 + 0.2, v.z]])) },
       thumper: { center: [0, 0.5, 0], dist: 2.6, plinth: 0.1, scale: { at: [-1.1, 0, 0.2] }, hotspots: Object.fromEntries(Object.entries(assets.thumper.hotspots).map(([k, v]) => [k, v3(v)])) },
       navigation: { center: [4, 0, -6], dist: 135, plinth: 5, scale: null, hotspots: Object.fromEntries(Object.entries(assets.navigation.hotspots).map(([k, v]) => [k, v3(v)])) },
     }),

@@ -59,7 +59,7 @@ export function Hero() {
   return (
     <section id="home" data-section="home" ref={root} aria-label="DUNE" className="relative h-[260svh]">
       <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(8_8_7/0.6),transparent_26%,transparent_48%,rgb(8_8_7/0.82))]" aria-hidden />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(8_8_7/0.6),transparent_26%,transparent_48%,rgb(8_8_7/0.82))] max-sm:bg-[linear-gradient(to_bottom,rgb(8_8_7/0.6),transparent_26%,rgb(8_8_7/0.35)_55%,rgb(8_8_7/0.88))]" aria-hidden />
         <div data-hero-top className="pointer-events-none absolute inset-x-[var(--gutter)] top-[calc(var(--header-h)+0.5rem)] flex items-start justify-between">
           <p data-hero-line className="t-micro text-bone/60">
             {dict.hero.marker}
@@ -72,7 +72,7 @@ export function Hero() {
         </div>
 
         <div className="absolute inset-x-[var(--gutter)] bottom-[clamp(5.5rem,17vh,12rem)]">
-          <p data-hero-line className="t-kicker mb-5 text-spice sm:mb-7">
+          <p data-hero-line className="t-kicker mb-5 text-spice [text-shadow:0_0_14px_rgb(8_8_7/0.85)] sm:mb-7">
             {dict.hero.tagline}
           </p>
           <div data-hero-mark className="overflow-hidden">

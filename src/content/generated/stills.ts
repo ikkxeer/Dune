@@ -4,4 +4,140 @@
  */
 import type { StillAsset } from "../types";
 
-export const stillAssets: Record<string, StillAsset> = {};
+export const stillAssets: Record<string, StillAsset> = {
+  "still-hero": {
+    "id": "still-hero",
+    "base": "/images/stills/still-hero",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "El erg al amanecer",
+      "en": "The erg at dawn"
+    }
+  },
+  "still-worm": {
+    "id": "still-worm",
+    "base": "/images/stills/still-worm",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Shai-Hulud emerge",
+      "en": "Shai-Hulud emerges"
+    }
+  },
+  "still-arrakis": {
+    "id": "still-arrakis",
+    "base": "/images/stills/still-arrakis",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Arrakis desde la órbita",
+      "en": "Arrakis from orbit"
+    }
+  },
+  "still-caladan": {
+    "id": "still-caladan",
+    "base": "/images/stills/still-caladan",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Caladan",
+      "en": "Caladan"
+    }
+  },
+  "still-giedi": {
+    "id": "still-giedi",
+    "base": "/images/stills/still-giedi",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Giedi Prime",
+      "en": "Giedi Prime"
+    }
+  },
+  "still-ornithopter": {
+    "id": "still-ornithopter",
+    "base": "/images/stills/still-ornithopter",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Ornitóptero",
+      "en": "Ornithopter"
+    }
+  },
+  "still-harvester": {
+    "id": "still-harvester",
+    "base": "/images/stills/still-harvester",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Cosechadora de especia",
+      "en": "Spice harvester"
+    }
+  },
+  "still-spice": {
+    "id": "still-spice",
+    "base": "/images/stills/still-spice",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Melange",
+      "en": "Melange"
+    }
+  },
+  "still-finale": {
+    "id": "still-finale",
+    "base": "/images/stills/still-finale",
+    "widths": [
+      960,
+      1600,
+      1920
+    ],
+    "width": 1920,
+    "height": 1080,
+    "description": {
+      "es": "Noche sobre Arrakis",
+      "en": "Night over Arrakis"
+    }
+  }
+};

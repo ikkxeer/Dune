@@ -2,7 +2,7 @@
   "name": "dune-arrakis-experience",
   "version": "1.0.0",
   "private": true,
-  "description": "DUNE — An immersive, fan-made cinematic web experience about the universe of Dune. Not affiliated with the rights holders.",
+  "description": "DUNE \u2014 An immersive, fan-made cinematic web experience about the universe of Dune. Not affiliated with the rights holders.",
   "license": "UNLICENSED",
   "engines": {
     "node": ">=20.9.0"
@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "assets:commons": "node --experimental-strip-types scripts/fetch-commons.ts",
     "assets:stills": "node --experimental-strip-types scripts/capture-stills.ts",
-    "check": "npm run lint && npm run typecheck && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run build",
+    "audit:content": "node scripts/audit-content.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

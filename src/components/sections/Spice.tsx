@@ -21,13 +21,22 @@ export function Spice() {
   const section = useExperience((s) => s.activeSection);
   const steps = spice.chapters.length + 2;
 
-  const root = useGsap<HTMLElement>(({ gsap: g, reduced }, el) => {
-    if (reduced) {
-      g.set(el.querySelectorAll("[data-step]"), { position: "relative", opacity: 1, y: 0 });
-      return;
-    }
+  const root = useGsap<HTMLElement>(({ gsap: g, ScrollTrigger, reduced }, el) => {
     const track = el.querySelector<HTMLElement>("[data-scene-track]")!;
     const items = el.querySelectorAll<HTMLElement>("[data-step]");
+    if (reduced) {
+      // No tweening: each statement simply switches on while the reader is inside its window.
+      g.set(items, { opacity: 0 });
+      items.forEach((item, i) => {
+        ScrollTrigger.create({
+          trigger: track,
+          start: () => `top+=${(i / steps) * (track.clientHeight - innerHeight)} top`,
+          end: () => `top+=${((i + 1) / steps) * (track.clientHeight - innerHeight)} top`,
+          onToggle: (self) => g.set(item, { opacity: self.isActive ? 1 : 0 }),
+        });
+      });
+      return;
+    }
     g.set(items, { opacity: 0 });
     items.forEach((item, i) => {
       const a = i / steps;

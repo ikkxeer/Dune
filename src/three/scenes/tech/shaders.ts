@@ -32,7 +32,7 @@ void main() {
   float grid = smoothstep(0.494, 0.5, max(g.x, g.y)) * 0.26;
   float ang = atan(vW.z, vW.x);
   float ticks = lineAt(ang * 36.0 / 6.2831853, 0.03) * smoothstep(12.0 * sc, 14.0 * sc, r) * smoothstep(20.0 * sc, 18.0 * sc, r);
-  vec3 plinth = vec3(0.045, 0.038, 0.032) + vec3(0.76, 0.64, 0.47) * (rings + grid + ticks) * smoothstep(60.0 * sc, 8.0 * sc, r);
+  vec3 plinth = vec3(0.022, 0.018, 0.015) + vec3(0.76, 0.64, 0.47) * (rings + grid + ticks) * smoothstep(60.0 * sc, 8.0 * sc, r);
   // sand
   vec2 q = vW.xz * 0.045 + vec2(0.0, uTime * uSpeed * 0.02);
   float d = fbm2(q * vec2(0.6, 1.6), 5) * 0.5 + 0.5;
@@ -61,7 +61,7 @@ uniform vec3 uHaze;
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
-  vec3 dark = mix(vec3(0.05, 0.04, 0.034), vec3(0.013, 0.012, 0.011), smoothstep(-0.2, 0.9, d.y));
+  vec3 dark = mix(vec3(0.026, 0.021, 0.017), vec3(0.005, 0.005, 0.004), smoothstep(-0.2, 0.9, d.y));
   float h = smoothstep(-0.05, 0.5, d.y);
   vec3 day = mix(uHaze, vec3(0.42, 0.4, 0.38), h);
   vec3 col = mix(dark, day, uSand);

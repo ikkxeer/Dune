@@ -25,7 +25,7 @@ export function AnchorButton({ anchor, onActivate, label, className, children, e
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let shown = false;
+    let shown: boolean | null = null;
     const tick = () => {
       const a = runtime.anchors.get(anchor);
       const on = !!a?.visible && enabled;

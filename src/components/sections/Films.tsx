@@ -6,7 +6,7 @@ import { useBundle } from "@/components/experience/ContentContext";
 import { ChapterMark } from "@/components/ui/ChapterMark";
 import { Photo } from "@/components/ui/Photo";
 import { useGsap } from "@/hooks/useGsap";
-import { useIsDesktop } from "@/hooks/useMedia";
+import { useCalm, useIsDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { getCommons } from "@/lib/assets";
 import { startScroll, stopScroll } from "@/services/scroller";
@@ -22,7 +22,9 @@ const BACKDROP: Record<FilmId, string> = {
 export function Films() {
   const { films } = useBundle();
   const { dict, lang } = useI18n();
-  const desktop = useIsDesktop();
+  const wide = useIsDesktop();
+  const calm = useCalm();
+  const desktop = wide && !calm;
   const [trailer, setTrailer] = useState<{ id: string; title: string } | null>(null);
   const fmtDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat(lang === "es" ? "es-ES" : "en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(iso)) : "—");
 
@@ -84,7 +86,7 @@ export function Films() {
                 <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-void to-transparent" />
               </div>
 
-              <div className={`relative grid h-full gap-10 px-[var(--gutter)] ${desktop ? "grid-cols-12 pb-14 pt-[calc(var(--header-h)+1rem)]" : "pb-16 pt-[34svh]"}`}>
+              <div className={`relative grid h-full grid-cols-12 gap-x-6 gap-y-10 px-[var(--gutter)] ${desktop ? "pb-14 pt-[calc(var(--header-h)+1rem)]" : "pb-16 pt-[34svh]"}`}>
                 <div className="col-span-12 flex items-start justify-between max-lg:absolute max-lg:inset-x-[var(--gutter)] max-lg:top-[calc(var(--header-h)+1rem)]">
                   {i === 0 ? (
                     <div>
@@ -140,7 +142,7 @@ export function Films() {
                 </div>
 
                 <div className="col-span-12 self-end lg:col-span-4 lg:col-start-9">
-                  <dl data-fi-copy className="grid grid-cols-[7rem_1fr] border-t border-bone/20">
+                  <dl data-fi-copy className="grid grid-cols-[7rem_minmax(0,1fr)] border-t border-bone/20">
                     {(
                       [
                         [dict.films.directedBy, film.director],
