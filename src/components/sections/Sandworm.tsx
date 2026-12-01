@@ -17,11 +17,11 @@ import { useExperience } from "@/stores/experience";
 
 /** Progress windows (0..1 of the sequence) in which each phase's copy is on screen. */
 const WINDOWS: [number, number][] = [
-  [0.0, 0.17],
-  [0.17, 0.38],
-  [0.38, 0.58],
-  [0.58, 0.8],
-  [0.84, 1.0],
+  [0, 0.16],
+  [0.16, 0.33],
+  [0.33, 0.51],
+  [0.51, 0.85],
+  [0.85, 1],
 ];
 
 export function Sandworm() {

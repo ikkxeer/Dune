@@ -3,7 +3,7 @@ import type { CharacterId } from "@/content/types";
 /** Freely licensed photograph of the actor who plays each character (Wikimedia Commons asset ids). */
 export const PORTRAITS: Record<CharacterId, string> = {
   paul: "actor-timothee-chalamet",
-  chani: "actor-zendaya",
+  chani: "film:chani-in-the-rocks",
   jessica: "actor-rebecca-ferguson",
   leto: "actor-oscar-isaac",
   duncan: "actor-jason-momoa",

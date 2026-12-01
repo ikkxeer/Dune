@@ -118,6 +118,9 @@ test("the scene canvas falls back after losing its WebGL context", async ({ page
   });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (/THREE[. ](?:Material|WebGLProgram)/.test(message.text())) errors.push(message.text());
+  });
   await page.goto("/en#home");
   const canvas = page.locator("canvas").first();
   await expect(canvas).toBeVisible({ timeout: 35000 });
@@ -156,4 +159,21 @@ test("sound stays off until requested and stops when leaving the experience", as
   await page.getByRole("dialog").getByRole("link", { name: /imperial archive/i }).click();
   await page.getByRole("link", { name: /return to arrakis/i }).click();
   await expect(sound).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the supplied film images are available in the film chapters and Chani's portrait", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/es");
+  const targets = [
+    { section: "#films", name: /Paul Atreides camina de frente/ },
+    { section: "#films", name: /Paul atraviesa una sucesión de dunas/ },
+    { section: "#characters", name: /Chani aguarda entre las rocas/ },
+  ];
+  for (const { section, name } of targets) {
+    const image = page.locator(section).getByRole("img", { name });
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await image.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain("/images/film/");
+  }
 });

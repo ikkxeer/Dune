@@ -4,18 +4,18 @@ import { useState } from "react";
 import { revealLines } from "@/animations/reveal";
 import { useBundle } from "@/components/experience/ContentContext";
 import { ChapterMark } from "@/components/ui/ChapterMark";
+import { FilmImageCredit } from "@/components/ui/FilmImageCredit";
 import { Photo } from "@/components/ui/Photo";
 import { useGsap } from "@/hooks/useGsap";
 import { useCinematicDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
-import { getCommons } from "@/lib/assets";
+import { getCommons, getFilmImage } from "@/lib/assets";
 import { Modal } from "@/components/ui/Modal";
 import type { FilmId } from "@/content/types";
 
-/** Real filming-region photographs stand in for stills: no frames from the films are reproduced. */
 const BACKDROP: Record<FilmId, string> = {
-  "dune-2021": "wadi-rum-3",
-  "dune-part-two": "liwa-dunes-2",
+  "dune-2021": "film:paul-in-the-erg",
+  "dune-part-two": "film:paul-at-sunrise",
   "dune-part-three": "desert-night",
 };
 
@@ -59,13 +59,15 @@ export function Films() {
     <section id="films" data-section="films" ref={root} aria-labelledby="films-title" className="relative z-10 overflow-x-clip bg-void">
       <div data-fi-stage className={desktop ? "relative h-svh overflow-hidden" : "relative"}>
         {films.map((film, i) => {
-          const asset = getCommons(BACKDROP[film.id]);
+          const imageId = BACKDROP[film.id];
+          const filmImage = getFilmImage(imageId);
+          const asset = getCommons(imageId);
           const upcoming = film.status === "upcoming";
           return (
             <article key={film.id} data-film aria-labelledby={`film-${film.id}`} className={desktop ? "absolute inset-0 bg-void" : "relative min-h-svh overflow-hidden"}>
               <div data-bg className={`absolute inset-0 ${desktop ? "" : "h-[48svh]"}`}>
-                <div className="graded absolute inset-0 opacity-70">
-                  <Photo id={BACKDROP[film.id]} alt={asset?.description[lang] ?? ""} sizes="100vw" maxFallback={1600} />
+                <div className={filmImage ? "absolute inset-0 opacity-90" : "graded absolute inset-0 opacity-70"}>
+                  <Photo id={imageId} alt={(filmImage ?? asset)?.description[lang] ?? ""} sizes="100vw" maxFallback={1600} />
                 </div>
                 <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_8_7/0.92),rgb(8_8_7/0.55)_45%,rgb(8_8_7/0.25))] max-lg:bg-gradient-to-b max-lg:from-void/30 max-lg:to-void" />
                 <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-void to-transparent" />
@@ -173,9 +175,11 @@ export function Films() {
                 <p aria-hidden className="pointer-events-none absolute bottom-[-0.12em] right-[var(--gutter)] select-none font-display text-[clamp(6rem,19vw,19rem)] leading-none text-transparent [-webkit-text-stroke:1px_rgb(232_217_190_/_0.14)] hidden lg:block">
                   {film.year}
                 </p>
-                {asset ? (
+                {filmImage || asset ? (
                   <p className="t-micro absolute bottom-3 left-[var(--gutter)] text-[0.5rem] text-bone/35 max-lg:static">
-                    {dict.universe.imageCredit}: {asset.description[lang]} · © {asset.author} · {asset.license}
+                    {filmImage ? <FilmImageCredit image={filmImage} /> : asset && (
+                      <>{dict.universe.imageCredit} · {asset.description[lang]} · © {asset.author} · {asset.license}</>
+                    )}
                   </p>
                 ) : null}
               </div>

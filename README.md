@@ -25,12 +25,13 @@ Las pruebas sirven el build en el puerto 3100. **PLAYWRIGHT_CHROMIUM_EXECUTABLE*
 - **src/components/sections** presenta los doce capítulos. **src/config/sections.ts** define su orden y la escena asociada a cada uno.
 - **src/components/experience** conecta el scroll, las preferencias, el audio y los descubrimientos con las escenas de **src/three**. WebGL es opcional y el sonido requiere una acción del visitante.
 - El archivo guarda sus descubrimientos en localStorage y permite abrir todos los registros desde su propia ruta.
-- Las fotografías están en **public/images/commons** y sus créditos completos aparecen al final del recorrido. La tarjeta social deriva de la fotografía **liwa-dunes-1**, con la misma atribución.
+- Las fotografías de Commons están en **public/images/commons** y sus créditos completos aparecen al final del recorrido. Las imágenes de las películas, en **public/images/film**, enlazan a su fuente al pie de cada imagen. La tarjeta social deriva de la fotografía **liwa-dunes-1**, con la misma atribución.
 
 ## Fotogramas de la galería
 
 Con el servidor de desarrollo activo y Chromium instalado, ejecuta:
 
     npm run assets:stills
+    npm run assets:stills -- still-worm still-finale
 
 El script captura el canvas de las escenas propias, escribe variantes AVIF y WebP en **public/images/stills** y actualiza su catálogo. **DUNE_CAPTURE_URL** cambia el servidor de desarrollo y **DUNE_SOFTWARE_WEBGL=1** habilita SwiftShader para entornos sin GPU. Las fotografías de Commons se gestionan con **npm run assets:commons**.

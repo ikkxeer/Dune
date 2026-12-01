@@ -227,9 +227,7 @@ function DesertWorld({ field, atmo, profile }: { field: TerrainField; atmo: Atmo
     camera.near = 0.5;
     camera.far = 12000;
     camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    skyRef.current?.position.copy(camera.position);
-    (sand.material.uniforms.uCenter!.value as THREE.Vector3).copy(camera.position);
+
 
     // Walking Fremen silhouettes on a distant crest (scale cue).
     if (figures.current) {
@@ -246,6 +244,15 @@ function DesertWorld({ field, atmo, profile }: { field: TerrainField; atmo: Atmo
       figures.current.instanceMatrix.needsUpdate = true;
     }
 
+  }, -2);
+
+  useFrame(() => {
+    if (!isSceneActive("desert")) return;
+    const scene = useExperience.getState().activeScene;
+    camera.updateMatrixWorld();
+    skyRef.current?.position.copy(camera.position);
+    (sand.material.uniforms.uCenter!.value as THREE.Vector3).copy(camera.position);
+
     // Horizon height on screen for the heat-haze effect.
     camera.getWorldDirection(tmp);
     tmp.y = 0;
@@ -256,7 +263,7 @@ function DesertWorld({ field, atmo, profile }: { field: TerrainField; atmo: Atmo
     runtime.haze = scene === "hero" ? 1 - range(runtime.progress.hero, 0.4, 0.9) : scene === "worm" ? 0.6 : 0.25;
 
     publishAnchor(runtime.anchors, "sun", tmp.copy(atmo.uSunDir.value).multiplyScalar(5000).add(camera.position), camera, size, scene === "hero");
-  });
+  }, -0.5);
 
   /** Hero: slow drift above the erg, mouse parallax, scroll dive into the dunes. */
   function heroRig(time: number) {

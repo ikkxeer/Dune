@@ -12,6 +12,7 @@ import { useSceneRegistry, useSceneVisible } from "@/three/registry";
 import type { QualityProfile } from "@/services/quality";
 import { damp, easeInOut, publishAnchor, range } from "@/three/utils";
 import { mulberry32 } from "@/lib/noise";
+import { createArrakisMoonMaterial } from "../shared/arrakisMoons";
 
 const SHELL = 1.12;
 const DEG = Math.PI / 180;
@@ -178,8 +179,10 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
     return { geometry, box, material };
   }, []);
 
-  const moonGeometry = sphere;
-  const moonMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#8d8374") }), []);
+  const moonMaterials = useMemo(() => {
+    const light = new THREE.Vector3(...LOOKS.arrakis.light).normalize();
+    return [createArrakisMoonMaterial(0, light), createArrakisMoonMaterial(1, light)];
+  }, []);
 
   useEffect(
     () => () => {
@@ -193,9 +196,9 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
       stationRing.geometry.dispose();
       stationRing.box.dispose();
       stationRing.material.dispose();
-      moonMaterial.dispose();
+      moonMaterials.forEach((material) => material.dispose());
     },
-    [planetMaterials, shellMaterials, backdrop, map, stationRing, moonMaterial],
+    [planetMaterials, shellMaterials, backdrop, map, stationRing, moonMaterials],
   );
 
   useFrame((state, dt) => {
@@ -255,9 +258,11 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
     /* moons of Arrakis */
     moonRefs.current.forEach((moon, i) => {
       if (!moon) return;
-      const a = t * (0.08 + i * 0.05) + i * 2.4;
-      moon.position.set(planetX(0) + Math.cos(a) * (28 + i * 9), Math.sin(a * 0.7) * 5 + i * 3, Math.sin(a) * (28 + i * 9));
-      moon.scale.setScalar(i === 0 ? 1.1 : 0.7);
+      const a = t * (i === 0 ? 0.035 : 0.023) + (i === 0 ? 0.5 : 2.65);
+      const orbit = i === 0 ? 28 : 37;
+      moon.position.set(planetX(0) + Math.cos(a) * orbit, Math.sin(a + i) * 7 + i * 4, Math.sin(a) * orbit);
+      moon.rotation.set(0, a * 0.5, i === 0 ? -0.14 : 0.28);
+      moon.scale.setScalar(i === 0 ? 1.85 : 1.1);
     });
     if (kaitainRing.current) {
       kaitainRing.current.rotation.set(1.3, 0.2, t * 0.01);
@@ -347,7 +352,7 @@ function SpaceWorld({ profile }: { profile: QualityProfile }) {
       ))}
 
       {[0, 1].map((i) => (
-        <mesh key={i} ref={(m) => void (moonRefs.current[i] = m)} geometry={moonGeometry} material={moonMaterial} />
+        <mesh key={i} ref={(m) => void (moonRefs.current[i] = m)} geometry={sphere} material={moonMaterials[i]} />
       ))}
 
       <group ref={mapGroup} visible={false}>

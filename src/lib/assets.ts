@@ -1,3 +1,4 @@
+import { filmImages } from "@/content/filmImages";
 import { commonsAssets } from "@/content/generated/commons";
 import { stillAssets } from "@/content/generated/stills";
 import type { CommonsAsset, StillAsset } from "@/content/types";
@@ -8,6 +9,10 @@ export function getCommons(id: string | null | undefined): CommonsAsset | null {
 
 export function getStill(id: string): StillAsset | null {
   return stillAssets[id] ?? null;
+}
+
+export function getFilmImage(id: string) {
+  return id.startsWith("film:") ? filmImages[id.slice(5)] ?? null : null;
 }
 
 /** Builds a `srcset` for the given format. */
