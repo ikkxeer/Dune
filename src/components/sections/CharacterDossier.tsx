@@ -3,13 +3,14 @@
 import { useEffect, useRef } from "react";
 import { gsap } from "@/animations/gsap";
 import { useBundle } from "@/components/experience/ContentContext";
+import { FilmImageCredit } from "@/components/ui/FilmImageCredit";
 import { Photo } from "@/components/ui/Photo";
 import { CanonBadge } from "@/components/ui/CanonBadge";
 import { SpoilerGate } from "@/components/ui/SpoilerGate";
 import { RichText } from "@/components/ui/RichText";
 import { PORTRAITS } from "@/config/portraits";
 import { useI18n } from "@/i18n/I18nProvider";
-import { getCommons } from "@/lib/assets";
+import { getCommons, getFilmImage } from "@/lib/assets";
 import { useExperience } from "@/stores/experience";
 import { Modal } from "@/components/ui/Modal";
 import { useSettings } from "@/stores/settings";
@@ -18,7 +19,7 @@ import type { CSSProperties } from "react";
 /** Full-screen character file: palette, portrait and the spoiler-gated story, with prev/next navigation. */
 export function CharacterDossier() {
   const { characters, factions, planets, films } = useBundle();
-  const { dict } = useI18n();
+  const { dict, lang } = useI18n();
   const id = useExperience((s) => s.character);
   const setCharacter = useExperience((s) => s.setCharacter);
   const root = useRef<HTMLDivElement>(null);
@@ -41,6 +42,7 @@ export function CharacterDossier() {
   const home = planets.find((p) => p.id === character.homeworld);
   const portrait = PORTRAITS[character.id];
   const asset = getCommons(portrait);
+  const filmImage = getFilmImage(portrait);
   const style = { ["--bg" as string]: character.palette.bg, ["--ink" as string]: character.palette.ink, ["--accent" as string]: character.palette.accent, background: character.palette.bg } as CSSProperties;
   const go = (delta: number) => setCharacter(characters[(index + delta + characters.length) % characters.length]!.id);
 
@@ -59,13 +61,13 @@ export function CharacterDossier() {
     >
       <div ref={root} className="grid h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="relative hidden lg:block">
-          <Photo id={portrait} alt={`${character.name} — ${character.actor}`} sizes="42vw" maxFallback={1440} focal={asset?.focal} />
-          <div className="absolute inset-0 mix-blend-multiply" style={{ background: character.palette.bg, opacity: 0.4 }} aria-hidden />
+          <Photo id={portrait} alt={filmImage?.description[lang] ?? `${character.name} — ${character.actor}`} sizes="42vw" maxFallback={1440} focal={asset?.focal} />
+          <div className="absolute inset-0 mix-blend-multiply" style={{ background: character.palette.bg, opacity: filmImage ? 0.14 : 0.4 }} aria-hidden />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[color:var(--bg)]" aria-hidden />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" aria-hidden />
           <p className="t-micro absolute bottom-6 left-6 text-bone/60">
             {dict.characters.photo}: {character.actor}
-            {asset ? ` · © ${asset.author} · ${asset.license}` : ""}
+            {filmImage ? <> · <FilmImageCredit image={filmImage} /></> : asset ? ` · © ${asset.author} · ${asset.license}` : ""}
           </p>
         </div>
 

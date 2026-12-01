@@ -89,20 +89,21 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
 
   const mats = useMemo(() => {
     const bump = wear;
+    const envMap = env?.texture ?? null;
     const metal = (color: string, metalness: number, roughness: number) =>
-      new THREE.MeshStandardMaterial({ color, metalness, roughness, roughnessMap: wear, bumpMap: bump, bumpScale: 1.4, envMap: env?.texture, envMapIntensity: 0.55, flatShading: true });
+      new THREE.MeshStandardMaterial({ color, metalness, roughness, roughnessMap: wear, bumpMap: bump, bumpScale: 1.4, envMap, envMapIntensity: 0.55, flatShading: true });
     return {
       hull: metal("#7a6650", 0.55, 0.78),
       dark: metal("#2c241e", 0.7, 0.62),
       heavy: metal("#5a4a3a", 0.6, 0.8),
-      glass: new THREE.MeshStandardMaterial({ color: "#8fb0c8", metalness: 0.2, roughness: 0.12, transparent: true, opacity: 0.38, envMap: env?.texture, envMapIntensity: 1.6 }),
-      wing: new THREE.MeshStandardMaterial({ color: "#d1b48a", metalness: 0.1, roughness: 0.55, transparent: true, opacity: 0.62, side: THREE.DoubleSide, envMap: env?.texture, envMapIntensity: 0.4 }),
-      fabric: new THREE.MeshStandardMaterial({ color: "#44382d", roughness: 0.95, metalness: 0, roughnessMap: wear, bumpMap: bump, bumpScale: 0.6, transparent: true, opacity: 0.88, envMap: env?.texture, envMapIntensity: 0.2 }),
+      glass: new THREE.MeshStandardMaterial({ color: "#8fb0c8", metalness: 0.2, roughness: 0.12, transparent: true, opacity: 0.38, envMap, envMapIntensity: 1.6 }),
+      wing: new THREE.MeshStandardMaterial({ color: "#d1b48a", metalness: 0.1, roughness: 0.55, transparent: true, opacity: 0.62, side: THREE.DoubleSide, envMap, envMapIntensity: 0.4 }),
+      fabric: new THREE.MeshStandardMaterial({ color: "#44382d", roughness: 0.95, metalness: 0, roughnessMap: wear, bumpMap: bump, bumpScale: 0.6, transparent: true, opacity: 0.88, envMap, envMapIntensity: 0.2 }),
       ghost: new THREE.MeshStandardMaterial({ color: "#2d2620", roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false }),
       tube: new THREE.MeshStandardMaterial({ color: "#638eb5", emissive: "#2a5a88", emissiveIntensity: 0.8, roughness: 0.4, metalness: 0.2 }),
       fitting: metal("#a98b55", 0.7, 0.5),
       bead: new THREE.MeshBasicMaterial({ color: "#9cc7ee" }),
-      knife: new THREE.MeshStandardMaterial({ color: "#ece6d4", emissive: "#d9d1b8", emissiveIntensity: 0.18, roughness: 0.32, metalness: 0.05, envMap: env?.texture, envMapIntensity: 0.8 }),
+      knife: new THREE.MeshStandardMaterial({ color: "#ece6d4", emissive: "#d9d1b8", emissiveIntensity: 0.18, roughness: 0.32, metalness: 0.05, envMap, envMapIntensity: 0.8 }),
       grip: new THREE.MeshStandardMaterial({ color: "#3a2a1f", roughness: 0.9, roughnessMap: wear, bumpMap: bump, bumpScale: 1 }),
       figure: new THREE.MeshStandardMaterial({ color: "#1a1511", roughness: 1 }),
       shield: new THREE.ShaderMaterial({
@@ -116,7 +117,7 @@ function TechWorld({ profile }: { profile: QualityProfile }) {
       }),
       fold: new THREE.ShaderMaterial({ vertexShader: foldVertex, fragmentShader: foldFragment, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
       mist: new THREE.ShaderMaterial({ vertexShader: mistVertex, fragmentShader: mistFragment, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-      tank: new THREE.MeshStandardMaterial({ color: "#a9c4d4", transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, envMap: env?.texture, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false }),
+      tank: new THREE.MeshStandardMaterial({ color: "#a9c4d4", transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, envMap, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false }),
       floor: new THREE.ShaderMaterial({
         vertexShader: floorVertex,
         fragmentShader: floorFragment,

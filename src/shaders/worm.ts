@@ -1,11 +1,18 @@
 import { NOISE } from "./noise";
 import { ATMOSPHERE_UNIFORMS, FOG_FN } from "./desert";
 
-/**
- * Shared worm spine: a cubic Bézier (tail deep under the sand → head) with a
- * lateral undulation. The TypeScript twin lives in three/scenes/desert/wormSpine.ts
- * and MUST stay identical so that teeth and particles follow the body exactly.
- */
+// Keep spine() aligned with the CPU head frame in WormSequence.tsx.
+const ARMOR = /* glsl */ `
+vec2 armor(float u, float angle) {
+  float band = u * 41.0 + 0.13 * sin(angle * 6.0 + u * 12.0) + 0.09 * cos(angle * 3.0 - u * 9.0);
+  float tooth = fract(band);
+  float groove = sin(band * 3.14159265);
+  float seam = exp(-65.0 * groove * groove);
+  return vec2(tooth, seam);
+}
+
+`;
+
 export const WORM_SPINE = /* glsl */ `
 uniform vec3 uP0;
 uniform vec3 uP1;
@@ -16,6 +23,8 @@ uniform float uSway;
 uniform float uWormTime;
 uniform float uRadius;
 uniform float uAperture;
+
+${ARMOR}
 
 vec3 bez(float u) {
   float v = 1.0 - u;
@@ -32,48 +41,47 @@ void frameAt(float u, out vec3 T, out vec3 N, out vec3 B) {
   B = cross(T, N);
 }
 
+
+float lipLobes(float angle, float aperture) {
+  return 1.0 + cos(angle * 3.0 + 0.32) * mix(0.035, 0.105, aperture);
+}
+
 float bodyRadius(float u, float th) {
-  float r = uRadius * (0.55 + 0.45 * smoothstep(0.0, 0.35, u)) * (1.0 + 0.08 * smoothstep(0.88, 1.0, u));
-  float s = fract(u * 72.0);
-  float plate = s * s * 0.075;
-  float groove = -0.06 * exp(-s * 28.0);
-  float crust = 0.035 * snoise(vec3(u * 55.0, cos(th) * 2.5, sin(th) * 2.5)) + 0.018 * snoise(vec3(u * 160.0, cos(th) * 7.0, sin(th) * 7.0));
-  return r * (1.0 + plate + groove + crust);
+  float r = uRadius * mix(0.47, 1.0, smoothstep(0.0, 0.76, u));
+  float bell = smoothstep(0.78, 1.0, u);
+  float shoulderDistance = (u - 0.81) * 11.0;
+  float shoulder = exp(-shoulderDistance * shoulderDistance);
+  r *= 1.0 + bell * 0.13 + shoulder * 0.15;
+  vec2 band = armor(u, th);
+  float plate = 0.055 * sin(band.x * 3.14159) - 0.032 * band.y;
+  vec3 p = vec3(u * 21.0, cos(th) * 2.6, sin(th) * 2.6);
+  float grain = snoise(p) * 0.042 + snoise(p * 2.8) * 0.018;
+  return r * mix(1.0 + plate + grain, lipLobes(th, uAperture), smoothstep(0.965, 1.0, u));
 }
 
-// Mouth profile (local, in units of the head radius). Returns radial distance and forward offset.
-// k ∈ [0, 0.3]: rolled lip; k ∈ (0.3, 1]: throat descending inside the body.
+// The lip rolls forward as the throat opens and then contracts to a dark throat cap.
 vec2 mouthProfile(float k, float th, float aperture) {
-  float lobes = 1.0 + 0.06 * cos(th * 3.0);
-  if (k <= 0.3) {
-    float s = k / 0.3;
-    float phi = s * 3.14159;
-    vec2 open = vec2(0.93 + 0.14 * cos(phi), 0.18 * sin(phi));
-    vec2 closed = vec2(mix(1.07, 0.2, s), 0.28 * s);
-    vec2 m = mix(closed, open, aperture);
-    return vec2(m.x * lobes, m.y);
+  float roll = clamp(k / 0.31, 0.0, 1.0);
+  float throat = clamp((k - 0.31) / 0.69, 0.0, 1.0);
+  float radial = mix(1.0, mix(0.105, 0.83, aperture), smoothstep(0.0, 1.0, roll));
+  float forward = sin(roll * 3.14159) * mix(0.07, 0.19, aperture) + roll * 0.09;
+  if (k > 0.31) {
+    radial *= pow(1.0 - throat, 0.64);
+    forward -= pow(throat, 0.8) * 1.58;
+    radial *= 1.0 + sin(throat * 72.0 + th * 3.0) * 0.035 * aperture;
   }
-  float k2 = (k - 0.3) / 0.7;
-  vec2 open = vec2(mix(0.79, 0.24, pow(k2, 0.7)), -k2 * 1.25);
-  vec2 closed = vec2(0.2 * (1.0 - k2), 0.28 - k2 * 0.6);
-  vec2 m = mix(closed, open, aperture);
-  return vec2(m.x * lobes, m.y);
+  return vec2(radial * lipLobes(th, aperture), forward);
 }
-
-vec3 wormSurface(float u, float th, out float region) {
+vec3 wormSurface(float u, float th) {
   float uc = min(u, 1.0);
   vec3 T, N, B;
   frameAt(uc, T, N, B);
   vec3 c = spine(uc);
   vec3 dir = cos(th) * B + sin(th) * N;
-  if (u <= 1.0) {
-    region = 0.0;
-    return c + dir * bodyRadius(u, th);
-  }
+  if (u <= 1.0) return c + dir * bodyRadius(u, th);
   float k = (u - 1.0) / 0.25;
   vec2 m = mouthProfile(k, th, uAperture);
-  region = k < 0.3 ? 1.0 : 2.0;
-  float headR = uRadius * 1.08;
+  float headR = uRadius * 1.13;
   return c + dir * m.x * headR + T * m.y * headR;
 }
 `;
@@ -82,25 +90,29 @@ export const wormVertex = /* glsl */ `
 attribute vec2 aParam;
 varying vec3 vWorld;
 varying vec3 vNormal;
-varying float vRegion;
 varying float vU;
+varying vec2 vAzimuth;
 ${NOISE}
 ${WORM_SPINE}
 
 void main() {
-  float region;
   float u = aParam.x;
   float th = aParam.y;
-  vec3 p = wormSurface(u, th, region);
-  float r1, r2;
+  vec3 p = wormSurface(u, th);
   float du = u > 1.0 ? 0.004 : 0.0025;
-  vec3 pu = wormSurface(u + du, th, r1);
-  vec3 pt = wormSurface(u, th + 0.02, r2);
-  vec3 n = normalize(cross(pt - p, pu - p));
+  float stepU = u + du > 1.25 ? -du : du;
+  vec3 pu = wormSurface(u + stepU, th);
+  vec3 pt = wormSurface(u, th + 0.02);
+  vec3 n = cross(pt - p, (pu - p) * sign(stepU));
+  // The throat closes on the axis. Sample its neighbour for the singular final row.
+  if (u > 1.249) {
+    vec3 near = wormSurface(u - du, th + 0.02);
+    n = cross(near - pu, p - pu);
+  }
   vWorld = p;
-  vNormal = n;
-  vRegion = region;
+  vNormal = normalize(n);
   vU = u;
+  vAzimuth = vec2(cos(th), sin(th));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -110,47 +122,48 @@ ${ATMOSPHERE_UNIFORMS}
 uniform float uSandLine;
 varying vec3 vWorld;
 varying vec3 vNormal;
-varying float vRegion;
 varying float vU;
+varying vec2 vAzimuth;
 ${NOISE}
 ${FOG_FN}
+
+${ARMOR}
 
 void main() {
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(cameraPosition - vWorld);
 
-  // Fine crust bump from screen-space derivatives.
-  float h = snoise(vWorld * 0.55) * 0.6 + snoise(vWorld * 1.9) * 0.25;
+  float angle = atan(vAzimuth.y, vAzimuth.x);
+  float throat = clamp((vU - 1.0775) / 0.1725, 0.0, 1.0);
+  vec2 band = armor(vU, angle);
+  vec3 skinUV = vec3(vU * 130.0, vAzimuth * 12.0);
+  float pores = snoise(skinUV) * 0.55 + snoise(skinUV * 3.1) * 0.23;
+  float ridges = sin(throat * 82.0 + angle * 3.0) * 0.17;
+  float h = pores + mix(-band.y * 0.28, ridges, smoothstep(1.01, 1.1, vU));
   vec3 dpx = dFdx(vWorld);
   vec3 dpy = dFdy(vWorld);
-  float dhx = dFdx(h);
-  float dhy = dFdy(h);
   vec3 r1 = cross(dpy, N);
   vec3 r2 = cross(N, dpx);
   float det = dot(dpx, r1);
-  if (abs(det) > 1e-6) N = normalize(N - 0.35 * (dhx * r1 + dhy * r2) / det);
+  if (abs(det) > 1e-6) N = normalize(N - 0.46 * (dFdx(h) * r1 + dFdy(h) * r2) / det);
 
-  vec3 skin = vec3(0.27, 0.21, 0.16);
-  vec3 dust = vec3(0.62, 0.48, 0.34);
-  vec3 flesh = vec3(0.16, 0.085, 0.065);
-  vec3 albedo = skin * (0.85 + h * 0.25);
-  // Sand caught on upward faces and inside ring grooves.
-  albedo = mix(albedo, dust, smoothstep(0.35, 0.85, N.y) * 0.65);
-  albedo = mix(albedo, dust * 0.8, smoothstep(0.75, 0.98, fract(vU * 72.0)) * 0.35 * step(vRegion, 0.5));
-  if (vRegion > 0.5) albedo = mix(flesh * 1.4, flesh * 0.45, clamp((vRegion - 1.0), 0.0, 1.0));
-  // Wet-looking freshly emerged band just above the sand.
-  albedo *= mix(0.75, 1.0, smoothstep(uSandLine, uSandLine + 18.0, vWorld.y));
+  vec3 shell = mix(vec3(0.15, 0.084, 0.047), vec3(0.31, 0.205, 0.12), smoothstep(-0.3, 0.4, pores));
+  vec3 dust = vec3(0.57, 0.34, 0.16);
+  vec3 albedo = mix(shell, dust, smoothstep(0.2, 0.92, N.y) * 0.52);
+  albedo *= 1.0 - band.y * 0.38;
+  vec3 lip = mix(vec3(0.11, 0.044, 0.026), vec3(0.29, 0.14, 0.069), pores * 0.5 + 0.5);
+  albedo = mix(albedo, lip * (0.85 + ridges), smoothstep(1.0, 1.058, vU));
+  albedo *= mix(0.69, 1.0, smoothstep(uSandLine, uSandLine + 16.0, vWorld.y));
 
   float ndl = max(dot(N, uSunDir), 0.0);
-  float wrap = max(dot(N, uSunDir) * 0.5 + 0.5, 0.0);
+  float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 2.0);
+  float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
   vec3 sky = mix(uGroundBounce, uSkyZenith, N.y * 0.5 + 0.5);
-  vec3 col = albedo * (uSunColor * (ndl * 0.85 + wrap * 0.08) + sky * 0.55);
-  float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 3.0);
-  float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.5);
-  col += uSunColor * rim * back * 0.55 * dust;
-  if (vRegion > 1.5) col *= 0.35;
-  col = applyAerial(col, vWorld, uFogDensity);
+  vec3 col = albedo * (uSunColor * (ndl * 0.83 + 0.09) + sky * 0.65);
+  col += uSunColor * rim * (0.14 + back * 0.42) * dust * (1.0 - throat);
+  col *= exp(-4.8 * throat);
+  col = applyAerial(col, vWorld, uFogDensity * 0.53);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -163,33 +176,34 @@ uniform vec3 uHeadPos;
 uniform vec3 uHeadT;
 uniform vec3 uHeadN;
 uniform vec3 uHeadB;
-uniform float uRadius;
-uniform float uAperture;
-uniform float uWormTime;
+${NOISE}
+${WORM_SPINE}
 attribute vec4 aTooth;
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vTip;
+varying float vDepth;
 
 void main() {
   float k = aTooth.x;
   float th = aTooth.y;
-  float len = aTooth.z * smoothstep(0.05, 0.55, uAperture);
-  float headR = uRadius * 1.08;
-  float lobes = 1.0 + 0.06 * cos(th * 3.0);
-  float inner = mix(0.79, 0.24, pow(k, 0.7));
-  inner = mix(0.18, inner, uAperture) * lobes;
+  float len = aTooth.z * smoothstep(0.10, 0.72, uAperture);
+  float headR = uRadius * 1.13;
+  vec2 placement = mouthProfile(k, th, uAperture);
   vec3 radial = cos(th) * uHeadB + sin(th) * uHeadN;
-  vec3 base = uHeadPos + radial * inner * headR - uHeadT * k * 1.25 * headR;
-  vec3 axis = normalize(-radial * 1.0 + uHeadT * (0.55 + aTooth.w * 0.5));
-  vec3 side = normalize(cross(axis, uHeadT + vec3(0.0, 0.001, 0.0)));
+  vec3 base = uHeadPos + (radial * (placement.x + 0.008) + uHeadT * placement.y) * headR;
+  vec3 axis = normalize(-radial + uHeadT * (0.27 + aTooth.w * 0.46));
+  vec3 side = normalize(cross(axis, uHeadT));
   vec3 up = cross(side, axis);
-  float sway = sin(uWormTime * 1.7 + aTooth.w * 20.0) * 0.06 * position.y;
-  vec3 local = position;
-  vec3 p = base + (side * (local.x + sway) + axis * local.y * len * headR + up * local.z);
+  float along = position.y;
+  float bend = along * along * (0.13 + aTooth.w * 0.32);
+  float sway = sin(uWormTime * 2.1 + th * 5.0 + k * 15.0) * 0.035 * along;
+  float width = mix(0.24, 0.70, aTooth.w) * smoothstep(0.08, 0.55, uAperture);
+  vec3 p = base + (side * (position.x * width + sway * len) + axis * along * len + up * (position.z * width + bend * len)) * headR;
   vWorld = p;
   vNormal = normalize(side * normal.x + axis * normal.y + up * normal.z);
-  vTip = position.y;
+  vTip = along;
+  vDepth = clamp((k - 0.31) / 0.69, 0.0, 1.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -199,16 +213,18 @@ ${ATMOSPHERE_UNIFORMS}
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vTip;
+varying float vDepth;
 ${FOG_FN}
 
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
-  vec3 bone = mix(vec3(0.32, 0.25, 0.2), vec3(0.86, 0.79, 0.68), vTip);
+  vec3 bone = mix(vec3(0.25, 0.12, 0.054), vec3(0.82, 0.66, 0.44), vTip);
   float ndl = max(dot(N, uSunDir), 0.0);
-  float trans = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 2.0) * vTip;
-  vec3 col = bone * (uSunColor * (ndl * 0.6 + trans * 0.5) + uGroundBounce * 0.6);
-  col = applyAerial(col, vWorld, uFogDensity);
+  float translucency = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 2.0) * vTip;
+  vec3 col = bone * (uSunColor * (ndl * 0.64 + translucency * 0.25 + 0.11) + uGroundBounce * 0.5);
+  col *= exp(-4.3 * vDepth);
+  col = applyAerial(col, vWorld, uFogDensity * 0.53);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -225,15 +241,15 @@ ${NOISE}
 ${WORM_SPINE}
 
 void main() {
-  float u = mix(0.62, 0.99, aSeed.x);
+  float u = mix(0.72, 0.995, aSeed.x);
   float th = aSeed.y * 6.2831;
   vec3 T, N, B;
   frameAt(u, T, N, B);
   vec3 dir = cos(th) * B + sin(th) * N;
-  vec3 start = spine(u) + dir * uRadius * 1.02;
+  vec3 start = spine(u) + dir * bodyRadius(u, th);
   float life = fract(uWormTime * (0.18 + aSeed.z * 0.2) + aSeed.w);
-  float t = life * 6.0;
-  vec3 p = start + dir * t * (1.5 + aSeed.z * 2.0) + vec3(0.0, -4.9 * t * t, 0.0);
+  float t = life * 4.3;
+  vec3 p = start + dir * t * (1.5 + aSeed.z * 3.0) + vec3(-t * t * 0.95, -4.9 * t * t, t * 1.4);
   vAlpha = (1.0 - life) * smoothstep(0.05, 0.25, uEmergence);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -247,7 +263,7 @@ uniform vec3 uFogColor;
 varying float vAlpha;
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.1, d) * vAlpha;
+  float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha;
   gl_FragColor = vec4(mix(uFogColor, uSunColor * 0.4, 0.4), a * 0.7);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -270,8 +286,10 @@ void main() {
   float grow = smoothstep(0.0, 1.0, uAmount);
   float ang = aPuff.x * 6.2831 + uTime * 0.02 * (aPuff.w - 0.5);
   float rad = aPuff.y * (20.0 + 70.0 * grow);
-  vec3 center = uOrigin + vec3(cos(ang) * rad, aPuff.z * (8.0 + 90.0 * grow) + uTime * 0.6 * aPuff.w, sin(ang) * rad);
-  float size = (18.0 + 42.0 * aPuff.w) * (0.4 + grow);
+  vec3 center = uOrigin + vec3(cos(ang) * rad, aPuff.z * (8.0 + 90.0 * grow) + sin(uTime * 0.4 + aPuff.w * 9.0) * 2.5 * grow, sin(ang) * rad);
+  center.x -= grow * 30.0 * aPuff.z;
+  center.y -= max(0.0, center.y - uOrigin.y) * 0.5;
+  float size = (22.0 + 48.0 * aPuff.w) * (0.4 + grow);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 p = center + (right * position.x + up * position.y) * size;
@@ -292,7 +310,7 @@ void main() {
   vec2 c = vUv - 0.5;
   float r = length(c);
   float n = fbm2(c * 3.0 + vec2(vSeed * 17.0, uTime * 0.05), 4) * 0.5 + 0.5;
-  float a = smoothstep(0.5, 0.05, r) * smoothstep(0.25, 0.8, n) * uAmount * 0.55;
+  float a = (1.0 - smoothstep(0.05, 0.5, r)) * smoothstep(0.25, 0.8, n) * uAmount * 0.55;
   vec3 dir = normalize(vWorld - cameraPosition);
   float sun = pow(clamp(dot(dir, uSunDir), 0.0, 1.0), 4.0);
   vec3 col = mix(uFogColor * 0.85, uSunColor * 0.55, sun * 0.7 + n * 0.15);

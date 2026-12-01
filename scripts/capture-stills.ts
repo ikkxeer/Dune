@@ -1,12 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
+import { stillAssets } from "../src/content/generated/stills.ts";
 import { galleryItems } from "../src/content/gallery.ts";
 import type { StillAsset } from "../src/content/types.ts";
 
 const frames = [
   { id: "still-hero", chapter: "home", progress: 0.04 },
-  { id: "still-worm", chapter: "sandworm", progress: 0.83 },
+  { id: "still-worm", chapter: "sandworm", progress: 0.82 },
   { id: "still-ornithopter", chapter: "technology", progress: 0.23, tech: "ornithopter" },
   { id: "still-arrakis", chapter: "arrakis", progress: 0, planet: "arrakis" },
   { id: "still-harvester", chapter: "technology", progress: 0.23, tech: "harvester" },
@@ -19,15 +20,24 @@ const frames = [
 const width = 1280;
 const height = 800;
 const widths = [640, width];
-const manifest: Record<string, StillAsset> = {};
+const requested = process.argv.slice(2);
+const unknown = requested.filter((id) => !frames.some((frame) => frame.id === id));
+if (unknown.length) throw new Error("Unknown still IDs: " + unknown.join(", "));
+const selected = requested.length ? frames.filter((frame) => requested.includes(frame.id)) : frames;
+const manifest: Record<string, StillAsset> = requested.length ? { ...stillAssets } : {};
 const baseURL = process.env.DUNE_CAPTURE_URL ?? "http://localhost:3000";
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
   args: process.env.DUNE_SOFTWARE_WEBGL === "1" ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] : [],
 });
 
+const graphicsProblems: string[] = [];
 try {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "no-preference" });
+  page.on("pageerror", (error) => graphicsProblems.push(error.message));
+  page.on("console", (message) => {
+    if (/THREE[. ](?:WebGLProgram|WebGLRenderer: Shader Error|Material)/.test(message.text())) graphicsProblems.push(message.text());
+  });
   await page.addInitScript((software) => {
     if (software) Object.defineProperty(navigator, "hardwareConcurrency", { value: 2 });
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -35,7 +45,7 @@ try {
       return Reflect.apply(getContext, this, [type, type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options]);
     } as typeof getContext;
   }, process.env.DUNE_SOFTWARE_WEBGL === "1");
-  await page.goto(new URL("/en", baseURL).href);
+  await page.goto(new URL("/en#home", baseURL).href, { waitUntil: "domcontentloaded" });
 
   await page.waitForFunction(() => {
     const app = Reflect.get(window, "__dune");
@@ -43,7 +53,7 @@ try {
   }, undefined, { timeout: 90000 });
   const canvas = page.locator("canvas").first();
   await mkdir("public/images/stills", { recursive: true });
-  for (const frame of frames) {
+  for (const frame of selected) {
     await page.evaluate(({ chapter, progress, planet, tech }) => {
       const app = Reflect.get(window, "__dune");
       const exp = app.useExperience.getState();
@@ -59,6 +69,7 @@ try {
     // Let the damped camera settle after changing scenes.
     await page.waitForTimeout(1800);
     const url = await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL("image/png"), { timeout: 30000 });
+    if (graphicsProblems.length) throw new Error(graphicsProblems.join("\n"));
     const png = Buffer.from(url.split(",")[1] ?? "", "base64");
     const photo = sharp(png);
     const { width: sourceWidth, height: sourceHeight } = await photo.metadata();

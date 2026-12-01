@@ -1,4 +1,4 @@
-import { fallbackSrc, getCommons, getStill, srcSet } from "@/lib/assets";
+import { fallbackSrc, getCommons, getFilmImage, getStill, srcSet } from "@/lib/assets";
 
 interface PhotoProps {
   /** Commons asset id or `still:<id>`. */
@@ -16,7 +16,7 @@ interface PhotoProps {
 /** Responsive AVIF/WebP picture with focal-point cropping. Renders nothing if the asset is unknown. */
 export function Photo({ id, alt, sizes = "100vw", className, imgClassName, priority, focal, maxFallback = 960 }: PhotoProps) {
   const isStill = id.startsWith("still:");
-  const asset = isStill ? getStill(id.slice(6)) : getCommons(id);
+  const asset = isStill ? getStill(id.slice(6)) : getFilmImage(id) ?? getCommons(id);
   if (!asset) return null;
   const f: [number, number] = focal ?? (asset as { focal?: [number, number] }).focal ?? [0.5, 0.5];
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useBundle } from "@/components/experience/ContentContext";
+import { FilmImageCredit } from "@/components/ui/FilmImageCredit";
 import { Photo } from "@/components/ui/Photo";
 import { ChapterMark } from "@/components/ui/ChapterMark";
 import { SpoilerSelector } from "@/components/ui/SpoilerSelector";
@@ -11,7 +12,7 @@ import { useCinematicDesktop } from "@/hooks/useMedia";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useExperience } from "@/stores/experience";
 import { revealLines } from "@/animations/reveal";
-import { getCommons } from "@/lib/assets";
+import { getCommons, getFilmImage } from "@/lib/assets";
 import type { CSSProperties } from "react";
 import type { Mood } from "@/content/types";
 
@@ -91,6 +92,7 @@ export function Characters() {
             const faction = factions.find((f) => f.id === c.faction);
             const portrait = PORTRAITS[c.id];
             const asset = getCommons(portrait);
+            const filmImage = getFilmImage(portrait);
             const flip = i % 2 === 1;
             const [first, ...rest] = c.name.split(" ");
             const industrial = c.mood === "industrial";
@@ -118,14 +120,14 @@ export function Characters() {
                   {/* portrait */}
                   <div data-portrait className={`${desktop ? `col-span-5 self-stretch ${flip ? "order-2 col-start-8" : "col-start-1"}` : ""} relative`}>
                     <div data-frame className={`relative h-full min-h-[22rem] overflow-hidden ${industrial ? "[clip-path:polygon(0_0,100%_0,100%_92%,88%_100%,0_100%)]" : ""}`}>
-                      <Photo id={portrait} alt={`${c.name} — ${dict.characters.photo}: ${c.actor}`} sizes="(min-width:1024px) 35vw, 100vw" imgClassName="h-full w-full object-cover" focal={asset?.focal} />
-                      <div className="absolute inset-0 mix-blend-multiply" style={{ background: c.palette.bg, opacity: 0.45 }} aria-hidden />
+                      <Photo id={portrait} alt={filmImage?.description[lang] ?? `${c.name} — ${dict.characters.photo}: ${c.actor}`} sizes="(min-width:1024px) 35vw, 100vw" className={filmImage ? "absolute inset-0 block" : undefined} imgClassName="h-full w-full object-cover" focal={asset?.focal} />
+                      <div className="absolute inset-0 mix-blend-multiply" style={{ background: c.palette.bg, opacity: filmImage ? 0.14 : 0.45 }} aria-hidden />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" aria-hidden />
                       <style>{`[data-poster][data-mood="${c.mood}"] picture img{filter:${MOOD_IMAGE[c.mood]}}`}</style>
                     </div>
-                    {asset ? (
+                    {filmImage || asset ? (
                       <p data-pin className="t-micro absolute -bottom-6 left-0 whitespace-nowrap text-[0.5rem] text-bone/40 max-lg:static max-lg:mt-2">
-                        © {asset.author} · {asset.license}
+                        {filmImage ? <FilmImageCredit image={filmImage} /> : asset && <>© {asset.author} · {asset.license}</>}
                       </p>
                     ) : null}
                     <p className="t-micro absolute left-3 top-3 text-bone/80 mix-blend-difference">
